@@ -399,3 +399,13 @@ h3 small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 
 div.photo .postcard { height: 100% !important; }
 .brand em { font-style: normal; color: var(--brand); font-weight: 800; }
 #featured, #how, #destinations { scroll-margin-top: 84px; }
+/* Replay polish */
+.wsbar { position: absolute; top: 12px; left: 16px; right: 16px; display: flex; gap: 5px; z-index: 2; }
+.wsbar i { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.15); overflow: hidden; }
+.wsbar b { display: block; height: 100%; background: linear-gradient(90deg, #ffb36b, var(--brand)); border-radius: 4px; }
+.wstag { position: absolute; top: 24px; left: 16px; z-index: 2; font-size: 12px; font-weight: 700; color: #cbd5e1; letter-spacing: .02em; }
+.ws { transition: opacity .3s, transform .3s; transform: translateY(8px) scale(.985); }
+.ws.on { transform: none; }
+.wschips span, .wscard, .wsfunnel div { transition-duration: .28s; }
+.caption { font-size: 15px; font-weight: 600; text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+.btns button.off { opacity: .45; }
