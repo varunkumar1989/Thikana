@@ -7,7 +7,7 @@ export { inr };
 
 // Score weights. Each part only counts when the traveller asked for it, so a perfect fit is 100.
 // Only fields the dataset has: price, capacity, amenities, pets, family.
-export const WEIGHTS = { budget: 40, nice: 40, fit: 20 };
+export const WEIGHTS = { budget: 40, nice: 40, fit: 20, area: 15 };
 
 export function capacityOf(stay) { return stay.sleeps; }
 
@@ -20,7 +20,8 @@ export function checkRules(stay, f) {
   if (nightly && stay.price > nightly) fails.push({ rule: 'budget', over: stay.price - nightly, gap: `${inr(stay.price - nightly)} over your nightly budget` });
   for (const a of f.must || []) if (!stay.amenities.includes(a)) fails.push({ rule: `must:${a}`, amenity: a, gap: MISSING[a] });
   if (f.pets && !stay.pets) fails.push({ rule: 'pets', gap: 'Pets not allowed' });
-  if (f.kids > 0 && !stay.kids) fails.push({ rule: 'kids', gap: 'Not set up for kids' });
+  if (f.kids > 0 && !stay.kids) fails.push({ rule: 'kids', gap: 'Not marked family-friendly' });
+  if (f.types?.length && !f.types.includes(stay.type)) fails.push({ rule: 'type', gap: `It's a ${TYPES[stay.type] || stay.type}` });
   return fails;
 }
 
@@ -37,6 +38,9 @@ export function scoreStay(stay, f) {
   if (f.nice?.length) {
     const hit = f.nice.filter((a) => stay.amenities.includes(a));
     parts.push({ key: 'nice', label: `Nice-to-haves (${hit.length} of ${f.nice.length})`, pts: Math.round((WEIGHTS.nice * hit.length) / f.nice.length), max: WEIGHTS.nice });
+  }
+  if (f.area) {
+    parts.push({ key: 'area', label: `In ${f.area}, your preferred area`, pts: stay.area === f.area ? WEIGHTS.area : 0, max: WEIGHTS.area });
   }
   if (guests) {
     const spare = stay.sleeps - guests;
@@ -104,4 +108,20 @@ export function explain(row, f) {
   for (const a of f.nice || []) if (!stay.amenities.includes(a)) consider.push(`${MISSING[a]} (you said nice to have)`);
   if (guests && stay.sleeps - guests >= 4) consider.push(`Sleeps ${stay.sleeps}, so you may pay for space you won't use`);
   return { why: why.slice(0, 4), consider: consider.slice(0, 3), total: cost };
+}
+
+// The full ✓/✕ checklist for a stay against the traveller's rules and wishes.
+export function checklist(stay, f) {
+  const rows = [];
+  const nightly = perNightBudget(f);
+  const guests = guestsOf(f);
+  if (f.destination) rows.push({ ok: stay.city === f.destination, label: `In ${cityName(f.destination)}` });
+  if (guests) rows.push({ ok: stay.sleeps >= guests, label: `Sleeps ${guests} (it sleeps ${stay.sleeps})` });
+  if (nightly) rows.push({ ok: stay.price <= nightly, label: `Within ${inr(nightly)}/night (it's ${inr(stay.price)})` });
+  for (const a of f.must || []) rows.push({ ok: stay.amenities.includes(a), label: `${HAS[a][0].toUpperCase()}${HAS[a].slice(1)} (must)` });
+  for (const a of f.nice || []) rows.push({ ok: stay.amenities.includes(a), label: `${HAS[a][0].toUpperCase()}${HAS[a].slice(1)} (nice to have)`, soft: true });
+  if (f.pets) rows.push({ ok: stay.pets, label: 'Pet-friendly' });
+  if (f.kids) rows.push({ ok: stay.kids, label: 'Family-friendly' });
+  if (f.types?.length) rows.push({ ok: f.types.includes(stay.type), label: `Type: ${f.types.map((t) => TYPES[t]).join(' or ')}` });
+  return rows;
 }

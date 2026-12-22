@@ -1,9 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { DESTINATIONS, AMENITIES, STAYS, DATASET, NOT_IN_DATA } from './data/stays.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { DESTINATIONS, AMENITIES, STAYS, DATASET, NOT_IN_DATA, TYPES } from './data/stays.js';
+import { PHOTO_POOL, PHOTO_CREDITS, photosFor } from './data/photos.js';
 import { parseTrip, emptyFilters, guestsOf, perNightBudget } from './lib/parse.js';
-import { rankStays, explain, inr, cityName, typeName } from './lib/rank.js';
+import { rankStays, explain, inr, cityName, typeName, checklist } from './lib/rank.js';
+import { travel, fmtHours, ORIGINS } from './lib/travel.js';
 import { encodeTrip, decodeTrip } from './lib/share.js';
-import Postcard from './components/Postcard.jsx';
+import { useAiExplain } from './lib/ai.js';
+import Photo from './components/Photo.jsx';
+import Gallery from './components/Gallery.jsx';
+import MapView from './components/MapView.jsx';
+import Walkthrough from './components/Walkthrough.jsx';
+import Counter from './components/Counter.jsx';
 import './App.css';
 
 const EXAMPLES = [
@@ -12,10 +19,12 @@ const EXAMPLES = [
   'Solo work trip to Bangalore for 3 nights, need wifi and a desk, max 4k',
   'Group of 6 going to Goa for 2 nights with our dog, want a pool, budget 12k total',
 ];
+const MODE_ICON = { flight: '✈', car: '🚗', bike: '🏍' };
+const DEMO = { ...emptyFilters(), destination: 'goa', adults: 2, kids: 1, nights: 3, budget: 15000, budgetMode: 'total', must: ['beach'] };
 
 function useLocalList(key) {
   const [list, setList] = useState(() => { try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } });
-  useEffect(() => { try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* storage blocked: keep in memory */ } }, [key, list]);
+  useEffect(() => { try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* storage blocked */ } }, [key, list]);
   const toggle = (id) => setList((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   return [list, toggle, setList];
 }
@@ -35,15 +44,16 @@ export default function App() {
   const [saved, toggleSave] = useLocalList('thikana-saved');
   const [compare, toggleCompare, setCompare] = useLocalList('thikana-compare');
   const [detail, setDetail] = useState(null);
-  const [panel, setPanel] = useState(null); // 'saved' | 'compare'
+  const [panel, setPanel] = useState(null);
+  const [origin, setOrigin] = useState(null); // { name, at }
 
-  useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }); }, [step]);
+  useEffect(() => { window.scrollTo({ top: 0 }); }, [step]);
   useEffect(() => {
     try {
       const url = new URL(window.location.href);
       if (step === 'results') url.searchParams.set('trip', encodeTrip(f)); else url.searchParams.delete('trip');
       window.history.replaceState(null, '', url);
-    } catch { /* some hosts block URL changes; sharing still copies the shortlist text */ }
+    } catch { /* host blocks URL changes */ }
   }, [step, f]);
 
   const go = (sentence) => {
@@ -53,122 +63,192 @@ export default function App() {
     setF(r.filters);
     setStep('confirm');
   };
+  const pick = (d) => { setF({ ...emptyFilters(), destination: d }); setRead({ notes: [], unsupported: [], uncoveredPlace: '' }); setText(''); setStep('confirm'); };
+  const canConfirm = !!(text || f.destination);
 
   return (
     <div className="app">
       <header className="topbar">
-        <button className="brand" onClick={() => setStep('home')} aria-label="Thikana home">
-          <span className="logo">ठि</span> Thikana
-        </button>
-        <nav className="steps" aria-label="Progress">
-          {['home', 'confirm', 'results'].map((s, i) => (
-            <span key={s} className={step === s ? 'on' : ''}>{i + 1}. {['Tell', 'Check', 'Choose'][i]}</span>
-          ))}
+        <button className="brand" onClick={() => setStep('home')} aria-label="Thikana home"><span className="logo" aria-hidden>ठि</span>Thikana</button>
+        <nav className="steps" aria-label="Steps">
+          <button className={step === 'home' ? 'on' : ''} onClick={() => setStep('home')}>1 · Tell</button>
+          <button className={step === 'confirm' ? 'on' : ''} disabled={!canConfirm} onClick={() => setStep('confirm')}>2 · Check</button>
+          <button className={step === 'results' ? 'on' : ''} disabled={!f.destination} onClick={() => setStep('results')}>3 · Choose</button>
         </nav>
-        <button className="ghost" onClick={() => setPanel('saved')}>♥ Saved {saved.length}</button>
+        <button className="savedbtn" onClick={() => setPanel('saved')}><span aria-hidden>♥</span> Saved <b>{saved.length}</b></button>
       </header>
 
-      {step === 'home' && <Home text={text} setText={setText} go={go} pick={(d) => { setF({ ...emptyFilters(), destination: d }); setRead({ notes: [], unsupported: [], uncoveredPlace: '' }); setText(''); setStep('confirm'); }} />}
+      {step === 'home' && <Home text={text} setText={setText} go={go} pick={pick} />}
       {step === 'confirm' && <Confirm text={text} read={read} f={f} setF={setF} back={() => setStep('home')} next={() => setStep('results')} />}
       {step === 'results' && (
         <Results f={f} setF={setF} saved={saved} toggleSave={toggleSave} compare={compare} toggleCompare={toggleCompare}
-          open={setDetail} edit={() => setStep('confirm')} />
+          open={setDetail} edit={() => setStep('confirm')} origin={origin} setOrigin={setOrigin} />
       )}
 
       {compare.length > 0 && step === 'results' && (
         <div className="comparebar">
-          <span>{compare.length} of 3 picked to compare</span>
+          <span>{compare.length} of 3 picked</span>
           <button className="ghost small" onClick={() => setCompare([])}>Clear</button>
           <button className="primary small" disabled={compare.length < 2} onClick={() => setPanel('compare')}>Compare side by side</button>
         </div>
       )}
-      {detail && <Detail stay={STAYS.find((s) => s.id === detail)} f={f} close={() => setDetail(null)} saved={saved.includes(detail)} toggleSave={() => toggleSave(detail)} />}
+      {detail && <StayPage stay={STAYS.find((s) => s.id === detail)} f={f} origin={origin} close={() => setDetail(null)} saved={saved.includes(detail)} toggleSave={() => toggleSave(detail)} />}
       {panel === 'saved' && <Saved ids={saved} f={f} close={() => setPanel(null)} open={(id) => { setPanel(null); setDetail(id); }} remove={toggleSave} />}
-      {panel === 'compare' && <Compare ids={compare} f={f} close={() => setPanel(null)} />}
+      {panel === 'compare' && <Compare ids={compare} f={f} origin={origin} close={() => setPanel(null)} />}
 
       <footer className="foot">
-        Thikana · a portfolio demo by Varun Kumar · Data: {DATASET.name} v{DATASET.version} ({STAYS.length} fictional stays, prices {DATASET.priceUnit}). Illustrations, not photos. Rules rank every stay, so the same trip always gives the same list.
+        <div className="footin">
+          <div><b className="brand small"><span className="logo" aria-hidden>ठि</span>Thikana</b><p>Tell your trip once. Rules rank, you decide.</p></div>
+          <div><p>Data: {DATASET.name} v{DATASET.version}, {STAYS.length} fictional stays, prices {DATASET.priceUnit}.</p>
+            <p>Photos are representative, from Unsplash, by {PHOTO_CREDITS.join(', ')}. Map © OpenStreetMap contributors.</p>
+            <p>A portfolio project by Varun Kumar · <a href="./PRD.md" target="_blank" rel="noreferrer">Read the PRD</a></p></div>
+        </div>
       </footer>
     </div>
   );
 }
 
-function Home({ text, setText, go, pick }) {
+/* ---------- Home ---------- */
+function useVoice(setText) {
   const [listening, setListening] = useState(false);
-  const recRef = useRef(null);
+  const [err, setErr] = useState('');
+  const rec = useRef(null);
   const Speech = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
-  const [micError, setMicError] = useState('');
-  const speak = () => {
-    if (!Speech) return;
-    if (listening) { recRef.current?.stop(); return; }
+  const toggle = () => {
+    if (!Speech) { setErr('Voice works in Chrome and Edge. You can type instead.'); return; }
+    if (listening) { rec.current?.stop(); return; }
     try {
-      const rec = new Speech();
-      rec.lang = 'en-IN';
-      rec.interimResults = true;
-      rec.onresult = (e) => setText([...e.results].map((r) => r[0].transcript).join(' '));
-      rec.onerror = () => { setMicError('Voice isn’t available here. Please type your trip instead.'); setListening(false); };
-      rec.onend = () => setListening(false);
-      recRef.current = rec;
-      rec.start();
-      setListening(true);
-      setMicError('');
-    } catch {
-      setMicError('Voice isn’t available here. Please type your trip instead.');
-    }
+      const r = new Speech();
+      r.lang = 'en-IN'; r.interimResults = true; r.continuous = false;
+      r.onresult = (e) => setText([...e.results].map((x) => x[0].transcript).join(' '));
+      r.onerror = (e) => { setErr(e.error === 'not-allowed' ? 'Microphone access is off. Allow it in the browser, or type instead.' : 'I couldn’t hear that. Try again or type.'); setListening(false); };
+      r.onend = () => setListening(false);
+      rec.current = r; r.start(); setListening(true); setErr('');
+    } catch { setErr('Voice isn’t available here. Please type your trip.'); }
   };
+  return { listening, err, toggle };
+}
+
+function Home({ text, setText, go, pick }) {
+  const voice = useVoice(setText);
+  const box = useRef(null);
+  const walk = useRef(null);
+  const demoRows = useMemo(() => rankStays(DEMO).matches, []);
+  const minPrice = (id) => Math.min(...STAYS.filter((s) => s.city === id).map((s) => s.price));
   return (
     <main className="home">
       <section className="hero">
-        <p className="kicker">Goa · Bangalore · Coorg · English or Hinglish</p>
-        <h1>Bas trip batao.<br /><em>Sahi thikana</em> hum dhoondhenge.</h1>
-        <p className="sub">Tell your trip the way you would tell a friend. Thikana reads it, shows you exactly what it understood, and gives you a short list with the full trip cost and honest trade-offs.</p>
-        <form className="ask" onSubmit={(e) => { e.preventDefault(); if (text.trim()) go(text); }}>
-          <label htmlFor="trip" className="sr">Describe your trip</label>
-          <textarea id="trip" rows={3} value={text} onChange={(e) => setText(e.target.value)}
-            placeholder="e.g. Hum 4 log, Goa 10 Jan se 13 Jan, total budget 20k, pool chahiye" />
-          <div className="askrow">
-            {Speech ? (
-              <button type="button" className={`mic ${listening ? 'live' : ''}`} onClick={speak}>{listening ? '● Listening… tap to stop' : '🎙 Speak'}</button>
-            ) : <span className="hint">Voice works in Chrome and Edge. Typing works everywhere.</span>}
-            <button className="primary" disabled={!text.trim()}>Find my stay →</button>
+        <Photo photo={PHOTO_POOL.hero[0]} city="goa" w={2000} className="herobg" eager />
+        <div className="heroshade" />
+        <div className="heroin">
+          <p className="eyebrow">Goa · Bangalore · Coorg · English or Hinglish</p>
+          <h1>Bas trip batao.<br /><span>Sahi thikana</span> hum dhoondhenge.</h1>
+          <p className="sub">Say your trip the way you’d tell a friend. Thikana shows exactly what it understood, ranks stays with rules you can check, and gives you the whole-trip cost.</p>
+          <div className="herocta">
+            <button className="primary lg" onClick={() => { box.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); box.current?.querySelector('textarea')?.focus(); }}>Start your trip →</button>
+            <button className="glass lg" onClick={() => walk.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>▶ Watch a 40-sec replay</button>
           </div>
-          {micError && <p className="hint" role="status">{micError}</p>}
-        </form>
-        <div className="examples">
-          <span>Try:</span>
-          {EXAMPLES.map((e) => <button key={e} onClick={() => go(e)}>{e}</button>)}
+          <div className="heropills"><span>🎙 Speak or type</span><span>⚖ Rules rank, AI never decides</span><span>🗺 Map and travel times</span></div>
+        </div>
+        <p className="credit">Photo: {PHOTO_POOL.hero[0].by} / Unsplash</p>
+      </section>
+
+      <form className="ask" ref={box} onSubmit={(e) => { e.preventDefault(); if (text.trim()) go(text); }}>
+        <label htmlFor="trip" className="sr">Describe your trip</label>
+        <textarea id="trip" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Hum 4 log, Goa 10 Jan se 13 Jan, total budget 20k, pool chahiye" />
+        <div className="askrow">
+          <button type="button" className={`mic ${voice.listening ? 'live' : ''}`} onClick={voice.toggle} aria-pressed={voice.listening}>
+            <span className="micdot" aria-hidden>🎙</span>
+            <span><b>{voice.listening ? 'Listening… tap to stop' : 'Tap to speak'}</b><small>{voice.err || 'Chrome or Edge. Or just type.'}</small></span>
+          </button>
+          <button className="primary lg" disabled={!text.trim()}>Find my stay →</button>
+        </div>
+        <div className="examples"><span>Try one:</span>{EXAMPLES.map((e) => <button type="button" key={e} onClick={() => go(e)}>{e}</button>)}</div>
+      </form>
+
+      <section className="stats">
+        <div><b><Counter to={STAYS.length} /></b><span>fictional stays from the class dataset</span></div>
+        <div><b><Counter to={DESTINATIONS.length} /></b><span>destinations, {new Set(STAYS.map((s) => s.area)).size} areas on the map</span></div>
+        <div><b><Counter to={3} /></b><span>ways to get there: flight, car, bike</span></div>
+        <div><b><Counter to={0} /></b><span>rankings decided by AI. Rules rank; you decide.</span></div>
+      </section>
+
+      <section className="sec" ref={walk}>
+        <p className="eyebrow">See it work</p>
+        <h2>One Hinglish sentence becomes a shortlist</h2>
+        <p className="lead">A replay of a real run, using the same engine as the app. Turn the sound on to hear it explained.</p>
+        <Walkthrough demoRows={demoRows} />
+      </section>
+
+      <section className="sec">
+        <p className="eyebrow">How it works</p>
+        <h2>Three steps, under a minute</h2>
+        <div className="how">
+          <div className="howc"><span className="n">1</span><div className="mock"><span className="bubble">🎙 Hum 2 log aur ek bacha, Goa, 15k total</span></div><h3>Tell</h3><p>Speak or type the whole trip: who, where, dates, budget, must-haves.</p></div>
+          <div className="howc"><span className="n">2</span><div className="mock chipsm"><span>📍 Goa</span><span>2 adults + 1 child</span><span>3 nights</span><span>₹5,000/night</span></div><h3>Check</h3><p>See every filter and assumption. Fix anything in one tap.</p></div>
+          <div className="howc"><span className="n">3</span><div className="mock scorem"><span><b>100</b> Beachside Bungalow</span><span><b>89</b> Sea Breeze Villa</span></div><h3>Choose</h3><p>Ranked stays with reasons, trip totals, a map and travel times.</p></div>
         </div>
       </section>
 
-      <section className="how">
-        <h2>How Thikana decides</h2>
-        <ol>
-          <li><b>Reads your words.</b> People, kids, dates, total or nightly budget, must-haves, pets. Hinglish too: “2 log aur ek bacha” means 2 adults and 1 child.</li>
-          <li><b>Shows its working.</b> You see every filter and every assumption, and you fix anything in one tap.</li>
-          <li><b>Ranks by rules, not mood.</b> Hard rules first, then a score out of 100 you can open and check. No paid placements.</li>
-          <li><b>Never leaves you stuck.</b> If nothing fits, you get the closest stays and a one-tap “relax this rule”.</li>
-        </ol>
+      <section className="sec">
+        <p className="eyebrow">What’s inside</p>
+        <h2>Built to make the decision easy</h2>
+        <div className="feats">
+          {[
+            ['🗣', 'Speaks your language', 'English or Hinglish: “2 log aur ek bacha”, “10 Jan se 13 Jan”, “15k total”.'],
+            ['✅', 'Shows its working', 'Every filter and assumption on one screen, editable in a tap.'],
+            ['⚖', 'Rules rank, not AI', 'Hard rules first, then a score out of 100 you can open and check.'],
+            ['💰', 'Whole-trip cost', 'Price per night, for the trip, and per adult on every card.'],
+            ['🧭', 'Close calls, no dead ends', 'Stays that miss one rule show the gap, with one-tap “Relax this rule”.'],
+            ['🗺', 'Map and travel times', 'Price pins by area, plus flight, car and bike estimates from your city.'],
+            ['⇄', 'Compare and share', 'Compare 3 stays side by side and share the shortlist with your group.'],
+            ['🛡', 'Honest by design', 'Anything not in the data is said plainly. No invented reviews or photos claimed as real.'],
+          ].map(([i, t, d]) => <div key={t} className="feat"><span className="fi" aria-hidden>{i}</span><h3>{t}</h3><p>{d}</p></div>)}
+        </div>
       </section>
 
-      <section className="dests">
-        <h2>Or start with a place</h2>
-        <div className="destgrid">
-          {DESTINATIONS.map((d, i) => {
-            const n = STAYS.filter((s) => s.city === d.id);
-            return (
-              <button key={d.id} className="dest" onClick={() => pick(d.id)}>
-                <Postcard city={d.id} seed={i} height={110} label={d.name} />
-                <span className="dname">{d.name}</span>
-                <span className="dmeta">{d.blurb} · {n.length} stays from {inr(Math.min(...n.map((s) => s.price)))}</span>
-              </button>
-            );
-          })}
+      <section className="sec">
+        <p className="eyebrow">Where to</p>
+        <h2>Pick a place to start</h2>
+        <div className="dests">
+          {DESTINATIONS.map((d) => (
+            <button key={d.id} className="dest" onClick={() => pick(d.id)}>
+              <Photo photo={PHOTO_POOL[d.id]?.[0]} city={d.id} w={900} />
+              <div className="destin"><b>{d.name}</b><span>{d.blurb}</span><small>{STAYS.filter((s) => s.city === d.id).length} stays · from {inr(minPrice(d.id))}/night</small></div>
+              <span className="destgo">Plan a trip →</span>
+            </button>
+          ))}
         </div>
+      </section>
+
+      <section className="sec">
+        <p className="eyebrow">Why it’s different</p>
+        <h2>Typical filter search vs Thikana</h2>
+        <div className="vs">
+          <div className="vsrow head"><span /><span>Typical filter search</span><span>Thikana</span></div>
+          {[
+            ['How you ask', 'A dozen dropdowns and sliders', 'One sentence, spoken or typed, in English or Hinglish'],
+            ['Budget', 'Per night only', 'Per night or whole trip, plus cost per adult'],
+            ['Must vs nice', 'One tick-box each', 'Tap once for nice-to-have, twice for must-have'],
+            ['Something we don’t have', 'Ignored, or zero results', 'Listed as “not in our data”, never guessed'],
+            ['Nothing matches', '“0 results”', 'Closest stays, the exact gap, and one tap to relax it'],
+            ['Why this result?', 'Hidden', 'Score out of 100 with its breakdown and a ✓/✕ checklist'],
+            ['Getting there', 'A straight-line distance', 'Flight, car and bike estimates with the best one marked'],
+            ['Deciding with others', 'Screenshots in a chat', 'Compare 3 side by side and share one link'],
+          ].map(([a, b, c]) => <div className="vsrow" key={a}><span>{a}</span><span>{b}</span><span>{c}</span></div>)}
+        </div>
+      </section>
+
+      <section className="closing">
+        <h2>Your trip, in one line.</h2>
+        <p>Try it with your own words. It takes less time than opening three filter menus.</p>
+        <button className="primary lg" onClick={() => { box.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); box.current?.querySelector('textarea')?.focus(); }}>Start your trip →</button>
       </section>
     </main>
   );
 }
 
+/* ---------- Confirm ---------- */
 function Stepper({ label, value, set, min = 0, max = 20 }) {
   return (
     <div className="field">
@@ -194,237 +274,295 @@ function Confirm({ text, read, f, setF, back, next }) {
   if (!guestsOf(f)) missing.push('how many people');
   if (!f.nights) missing.push('how many nights');
   const nightly = perNightBudget(f);
+  const areas = [...new Set(STAYS.filter((s) => !f.destination || s.city === f.destination).map((s) => s.area))];
   return (
-    <main className="confirm">
-      <p className="kicker">Step 2 of 3</p>
+    <main className="page confirm">
+      <p className="eyebrow">Step 2 of 3</p>
       <h1>Here’s what I understood</h1>
+      <p className="lead">Fix anything that’s off. Rules rank the stays; you make the call.</p>
       {text && <blockquote>“{text}”</blockquote>}
-
-      {read.uncoveredPlace && (
-        <div className="alert warn"><b>We don’t cover {read.uncoveredPlace} yet.</b> Thikana has stays in {DESTINATIONS.map((d) => d.name).join(', ')}. Pick one below, or I won’t guess.</div>
-      )}
-      {missing.length > 0 && <div className="alert">Please add: <b>{missing.join(', ')}</b>. Results work without them, but the total cost and size check need them.</div>}
+      {read.uncoveredPlace && <div className="alert warn"><b>We don’t cover {read.uncoveredPlace} yet.</b> This dataset has stays in {DESTINATIONS.map((d) => d.name).join(', ')}. Pick one below; I won’t guess.</div>}
+      {missing.length > 0 && <div className="alert">Please add: <b>{missing.join(', ')}</b>. Results work without them, but the trip total and size check need them.</div>}
 
       <div className="grid">
-        <label className="field">
-          <span className="flabel">Where</span>
-          <select value={f.destination} onChange={(e) => set('destination', e.target.value)}>
+        <label className="field"><span className="flabel">Destination</span>
+          <select value={f.destination} onChange={(e) => setF((x) => ({ ...x, destination: e.target.value, area: '' }))}>
             <option value="">Choose a place</option>
             {DESTINATIONS.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
           </select>
         </label>
         <Stepper label="Adults" value={f.adults} set={(v) => set('adults', v)} />
         <Stepper label="Kids" value={f.kids} set={(v) => set('kids', v)} />
-        <label className="field">
-          <span className="flabel">Check-in (optional)</span>
-          <input type="date" value={f.checkIn} onChange={(e) => set('checkIn', e.target.value)} />
-        </label>
-        <Stepper label="Nights" value={f.nights} set={(v) => set('nights', v)} min={0} max={30} />
-        <div className="field budget">
-          <span className="flabel">Budget (₹)</span>
-          <input type="number" inputMode="numeric" min="0" step="500" value={f.budget || ''} placeholder="No limit"
-            onChange={(e) => set('budget', Math.max(0, parseInt(e.target.value || '0', 10)))} />
+        <Stepper label="Nights" value={f.nights} set={(v) => set('nights', v)} max={30} />
+        <label className="field"><span className="flabel">Check-in (optional)</span><input type="date" value={f.checkIn} onChange={(e) => set('checkIn', e.target.value)} /></label>
+        <div className="field budget"><span className="flabel">Budget (₹)</span>
+          <input type="number" inputMode="numeric" min="0" step="500" value={f.budget || ''} placeholder="No limit" onChange={(e) => set('budget', Math.max(0, parseInt(e.target.value || '0', 10)))} />
           <div className="seg" role="group" aria-label="Budget is for">
             <button type="button" className={f.budgetMode === 'night' ? 'on' : ''} onClick={() => set('budgetMode', 'night')}>per night</button>
             <button type="button" className={f.budgetMode === 'total' ? 'on' : ''} onClick={() => set('budgetMode', 'total')}>whole trip</button>
           </div>
           {f.budget > 0 && f.budgetMode === 'total' && f.nights > 0 && <small>= {inr(nightly)} a night for {f.nights} nights</small>}
         </div>
+        <label className="field"><span className="flabel">Preferred area</span>
+          <select value={f.area} onChange={(e) => set('area', e.target.value)}>
+            <option value="">Any area</option>
+            {areas.map((a) => <option key={a}>{a}</option>)}
+          </select>
+        </label>
+        <label className="field"><span className="flabel">Stay type</span>
+          <select value={f.types[0] || ''} onChange={(e) => set('types', e.target.value ? [e.target.value] : [])}>
+            <option value="">Any type</option>
+            {Object.entries(TYPES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+          </select>
+        </label>
       </div>
 
       <h3>Amenities <small>Tap once: nice to have (helps ranking). Twice: must-have (hard rule). Three times: off.</small></h3>
       <div className="chips">
         {Object.entries(AMENITIES).map(([k, label]) => {
           const state = f.must.includes(k) ? 'must' : f.nice.includes(k) ? 'nice' : '';
-          return (
-            <button key={k} type="button" className={`chip ${state}`} onClick={() => cycle(k)} aria-pressed={!!state}>
-              {label}{state === 'must' ? ' · must' : state === 'nice' ? ' · nice' : ''}
-            </button>
-          );
+          return <button key={k} type="button" className={`chip ${state}`} onClick={() => cycle(k)} aria-pressed={!!state}>{label}{state === 'must' ? ' · must ✓' : state === 'nice' ? ' · nice' : ''}</button>;
         })}
       </div>
       <div className="chips">
-        <button type="button" className={`chip ${f.pets ? 'must' : ''}`} onClick={() => set('pets', !f.pets)}>🐾 Bringing a pet</button>
-        <span className="chipnote">Kids make “family-friendly” a must.</span>
+        <button type="button" className={`chip ${f.pets ? 'must' : ''}`} onClick={() => set('pets', !f.pets)}>🐾 Pet-friendly required</button>
+        <button type="button" className={`chip ${f.kids ? 'must' : ''}`} onClick={() => set('kids', f.kids ? 0 : 1)}>👨‍👩‍👧 Family-friendly required</button>
       </div>
 
       {(read.notes.length > 0 || read.unsupported.length > 0) && (
-        <div className="assume">
-          <h3>What I assumed</h3>
-          <ul>
-            {read.notes.map((n) => <li key={n}>{n}</li>)}
-            {read.unsupported.length > 0 && <li><b>Not in our data:</b> {read.unsupported.join(', ')}. I can’t promise these, so I’m not ranking on them. Ask the stay directly.</li>}
-          </ul>
-        </div>
+        <div className="assume"><h3>What I assumed</h3><ul>
+          {read.notes.map((n) => <li key={n}>{n}</li>)}
+          {read.unsupported.length > 0 && <li><b>Not in our data:</b> {read.unsupported.join(', ')}. I can’t promise these, so I’m not ranking on them. Ask the stay directly.</li>}
+        </ul></div>
       )}
-
       <div className="actions">
         <button className="ghost" onClick={back}>← Edit what I said</button>
-        <button className="primary" disabled={!f.destination} onClick={next}>Show stays →</button>
+        <button className="primary lg" disabled={!f.destination} onClick={next}>Show stays →</button>
       </div>
     </main>
   );
 }
 
+/* ---------- Results ---------- */
 function ScoreRing({ score }) {
   const r = 20; const c = 2 * Math.PI * r;
   return (
-    <svg className="ring" viewBox="0 0 50 50" role="img" aria-label={`Score ${score} out of 100`}>
+    <svg className="ring" viewBox="0 0 50 50" role="img" aria-label={`Match score ${score} out of 100`}>
       <circle cx="25" cy="25" r={r} fill="none" stroke="var(--line)" strokeWidth="5" />
-      <circle cx="25" cy="25" r={r} fill="none" stroke="var(--teal)" strokeWidth="5" strokeDasharray={`${(c * score) / 100} ${c}`} transform="rotate(-90 25 25)" strokeLinecap="round" />
+      <circle cx="25" cy="25" r={r} fill="none" stroke="var(--ok)" strokeWidth="5" strokeDasharray={`${(c * score) / 100} ${c}`} transform="rotate(-90 25 25)" strokeLinecap="round" />
       <text x="25" y="29" textAnchor="middle">{score}</text>
     </svg>
   );
 }
 
-function StayCard({ row, f, rank, saved, toggleSave, inCompare, toggleCompare, open, nearMiss, relax }) {
+function TravelRow({ origin, stay, compact }) {
+  const t = travel(origin?.at, stay);
+  if (!t) return null;
+  return (
+    <div className={`travel ${compact ? 'compact' : ''}`}>
+      {t.options.map((o) => <span key={o.mode} className={o.mode === t.best ? 'best' : ''}>{MODE_ICON[o.mode]} {fmtHours(o.hours)}{o.mode === t.best ? ' · best' : ''}</span>)}
+      {!compact && <small>From {origin.name}, about {t.km.toLocaleString('en-IN')} km by road. Estimates.</small>}
+    </div>
+  );
+}
+
+function StayCard({ row, f, rank, saved, toggleSave, inCompare, toggleCompare, open, nearMiss, relax, ai, origin, active, setActive }) {
   const { stay, score, parts, cost } = row;
   const ex = explain(row, f);
+  const aiText = ai?.[stay.id];
+  const checks = checklist(stay, f);
   return (
-    <article className={`card ${rank === 1 && !nearMiss ? 'toppick' : ''}`}>
-      <div className="cardart" onClick={() => open(stay.id)}>
-        <Postcard city={stay.city} seed={stay.id.length + stay.price} label={stay.name} />
-        <span className="badge">{nearMiss ? 'Close call' : rank === 1 ? '★ Top pick' : `#${rank}`}</span>
+    <article className={`card ${rank === 1 && !nearMiss ? 'toppick' : ''} ${active === stay.id ? 'active' : ''}`} onMouseEnter={() => setActive?.(stay.id)} id={`stay-${stay.id}`}>
+      <Gallery photos={photosFor(stay)} city={stay.city} height={220} onOpen={() => open(stay.id)} overlay={<>
+        <span className="badge">{nearMiss ? 'Close call' : rank === 1 ? '★ Best match' : `#${rank}`}</span>
+        <span className="pricetag">{inr(stay.price)}<small>/night</small></span>
         <button className={`heart ${saved ? 'on' : ''}`} onClick={(e) => { e.stopPropagation(); toggleSave(stay.id); }} aria-label={saved ? 'Remove from saved' : 'Save'}>{saved ? '♥' : '♡'}</button>
-      </div>
+      </>} />
       <div className="cardbody">
         <div className="cardhead">
           <div>
-            <p className="where">{stay.area} · {cityName(stay.city)} · {typeName(stay.type)}</p>
-            <h3 onClick={() => open(stay.id)}>{stay.name}</h3>
-            <p className="facts">Sleeps {stay.sleeps}{stay.pets ? ' · Pet-friendly' : ''}{stay.kids ? ' · Family-friendly' : ''}</p>
+            <p className="where">{stay.area} · {cityName(stay.city)}</p>
+            <h3><button className="titlebtn" onClick={() => open(stay.id)}>{stay.name}</button></h3>
+            <p className="facts">👥 Sleeps {stay.sleeps} · 🏠 {typeName(stay.type)}{stay.pets ? ' · 🐾 Pets ok' : ' · 🚫 No pets'}{stay.kids ? ' · 👨‍👩‍👧 Family' : ''}</p>
           </div>
           {!nearMiss && <ScoreRing score={score} />}
         </div>
-        {nearMiss && (
-          <div className="gap">
-            <span>Misses one rule: <b>{row.fails[0].gap}</b></span>
-            <button className="small ghost" onClick={() => relax(row.fails[0])}>Relax this rule</button>
-          </div>
-        )}
+        <div className="amchips">{stay.amenities.map((a) => <span key={a} className={(f.must.includes(a) || f.nice.includes(a)) ? 'hit' : ''}>{AMENITIES[a]}</span>)}</div>
+        {nearMiss && <div className="gap"><span>Misses one rule: <b>{row.fails[0].gap}</b></span><button className="small ghost" onClick={() => relax(row.fails[0])}>Relax this rule</button></div>}
         <div className="money">
-          <div><b>{inr(stay.price)}</b><span>/night</span></div>
-          <div><b>{inr(cost.total)}</b><span>for {cost.nights} night{cost.nights > 1 ? 's' : ''}</span></div>
+          <div><b>{inr(stay.price)}</b><span>per night</span></div>
+          <div><b>{inr(cost.total)}</b><span>{cost.nights} night{cost.nights > 1 ? 's' : ''} total</span></div>
           {cost.adults > 1 && <div><b>{inr(cost.perAdult)}</b><span>per adult</span></div>}
         </div>
-        <div className="reasons">
-          <ul className="why">{ex.why.map((w) => <li key={w}>{w}</li>)}</ul>
-          {ex.consider.length > 0 && <ul className="consider">{ex.consider.map((w) => <li key={w}>{w}</li>)}</ul>}
+        <TravelRow origin={origin} stay={stay} compact />
+        <div className="why-box">
+          <div className="whyhead"><b>Why this fits</b><span className={`tag ${aiText ? 'ai' : ''}`}>{aiText ? '✨ AI-written, checked against the data' : 'Rule-written from the data'}</span></div>
+          {aiText ? <p>{aiText.why}</p> : <ul className="why">{ex.why.map((w) => <li key={w}>{w}</li>)}</ul>}
+          {(aiText?.consider || ex.consider).length > 0 && (<><b className="sm">Things to consider</b><ul className="consider">{(aiText?.consider || ex.consider).map((w) => <li key={w}>{w}</li>)}</ul></>)}
         </div>
-        {!nearMiss && (
-          <details className="breakdown">
-            <summary>How {score} was worked out</summary>
-            {parts.map((p) => (
-              <div key={p.key} className="bar">
-                <span>{p.label}</span>
-                <span className="track"><span style={{ width: `${(p.pts / p.max) * 100}%` }} /></span>
-                <span>{p.pts}/{p.max}</span>
-              </div>
-            ))}
-          </details>
-        )}
+        <details className="breakdown">
+          <summary>Match checklist {!nearMiss && `· how ${score} was worked out`}</summary>
+          <ul className="checks">{checks.map((c) => <li key={c.label} className={c.ok ? 'ok' : c.soft ? 'soft' : 'no'}>{c.ok ? '✓' : '✕'} {c.label}</li>)}</ul>
+          {!nearMiss && parts.map((p) => (
+            <div key={p.key} className="bar"><span>{p.label}</span><span className="track"><span style={{ width: `${(p.pts / p.max) * 100}%` }} /></span><span>{p.pts}/{p.max}</span></div>
+          ))}
+        </details>
         <div className="cardactions">
-          <button className="ghost small" onClick={() => open(stay.id)}>Details</button>
-          {!nearMiss && <label className="cmp"><input type="checkbox" checked={inCompare} onChange={() => toggleCompare(stay.id)} /> Compare</label>}
+          {!nearMiss ? <label className="cmp"><input type="checkbox" checked={!!inCompare} onChange={() => toggleCompare(stay.id)} /> Compare</label> : <span />}
+          <button className="primary small" onClick={() => open(stay.id)}>View stay →</button>
         </div>
       </div>
     </article>
   );
 }
 
-function Results({ f, setF, saved, toggleSave, compare, toggleCompare, open, edit }) {
+function OriginPicker({ origin, setOrigin }) {
+  const [msg, setMsg] = useState('');
+  const locate = () => {
+    if (!navigator.geolocation) { setMsg('Location isn’t available here. Pick your city.'); return; }
+    setMsg('Finding you…');
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setOrigin({ name: 'your location', at: [p.coords.latitude, p.coords.longitude] }); setMsg(''); },
+      () => setMsg('Location is off. Pick your city instead.'), { timeout: 8000 },
+    );
+  };
+  return (
+    <div className="origin">
+      <button className="ghost small" onClick={locate}>📍 Use my location</button>
+      <select value={Object.keys(ORIGINS).find((k) => ORIGINS[k].name === origin?.name) || ''} onChange={(e) => setOrigin(e.target.value ? ORIGINS[e.target.value] : null)} aria-label="Travelling from">
+        <option value="">Travelling from…</option>
+        {Object.entries(ORIGINS).map(([k, o]) => <option key={k} value={k}>{o.name}</option>)}
+      </select>
+      <small>{msg || (origin ? `Showing flight, car and bike times from ${origin.name}.` : 'See flight, car and bike times.')}</small>
+    </div>
+  );
+}
+
+function Refine({ f, setF, maxPrice }) {
+  const nightly = perNightBudget(f) || maxPrice;
+  const toggleIn = (k, v) => setF((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] }));
+  return (
+    <aside className="refine" aria-label="Refine results">
+      <h3>Refine</h3>
+      <label className="flabel" htmlFor="price">Max price per night</label>
+      <input id="price" type="range" min="1500" max={maxPrice} step="100" value={Math.min(nightly, maxPrice)}
+        onChange={(e) => setF((x) => ({ ...x, budget: +e.target.value === maxPrice ? 0 : +e.target.value, budgetMode: 'night' }))} />
+      <p className="pv">{perNightBudget(f) ? `Up to ${inr(perNightBudget(f))}` : 'Any price'}</p>
+      <span className="flabel">Stay type</span>
+      <div className="chips sm">{Object.entries(TYPES).map(([k, v]) => <button key={k} className={`chip ${f.types.includes(k) ? 'must' : ''}`} onClick={() => toggleIn('types', k)}>{v}</button>)}</div>
+      <span className="flabel">Needs</span>
+      <div className="chips sm">
+        <button className={`chip ${f.pets ? 'must' : ''}`} onClick={() => setF((x) => ({ ...x, pets: !x.pets }))}>🐾 Pets ok</button>
+        <button className={`chip ${f.kids ? 'must' : ''}`} onClick={() => setF((x) => ({ ...x, kids: x.kids ? 0 : 1 }))}>👨‍👩‍👧 Family-friendly</button>
+      </div>
+      <span className="flabel">Must have</span>
+      <div className="chips sm">{Object.entries(AMENITIES).map(([k, v]) => <button key={k} className={`chip ${f.must.includes(k) ? 'must' : ''}`} onClick={() => setF((x) => ({ ...x, must: x.must.includes(k) ? x.must.filter((m) => m !== k) : [...x.must, k], nice: x.nice.filter((m) => m !== k) }))}>{v}</button>)}</div>
+      <button className="ghost small" onClick={() => setF((x) => ({ ...x, types: [], pets: false, must: [], budget: 0 }))}>↺ Reset filters</button>
+    </aside>
+  );
+}
+
+function Results({ f, setF, saved, toggleSave, compare, toggleCompare, open, edit, origin, setOrigin }) {
   const [sort, setSort] = useState('best');
+  const [view, setView] = useState('list');
   const [copied, setCopied] = useState(false);
+  const [active, setActive] = useState(null);
   const { matches, near, funnel } = useMemo(() => rankStays(f), [f]);
   const list = useMemo(() => {
     const l = [...matches];
     if (sort === 'price') l.sort((a, b) => a.stay.price - b.stay.price);
+    if (sort === 'total') l.sort((a, b) => a.cost.total - b.cost.total);
+    if (sort === 'time' && origin) l.sort((a, b) => Math.min(...travel(origin.at, a.stay).options.map((o) => o.hours)) - Math.min(...travel(origin.at, b.stay).options.map((o) => o.hours)));
     return l;
-  }, [matches, sort]);
+  }, [matches, sort, origin]);
+  const nightly = perNightBudget(f);
+  const trip = useMemo(() => ({ destination: cityName(f.destination), adults: f.adults, kids: f.kids, nights: f.nights, perNight: nightly, must: f.must, nice: f.nice, pets: f.pets }), [f, nightly]);
+  const ai = useAiExplain(list, trip);
   const toggleCmp = (id) => { if (compare.includes(id) || compare.length < 3) toggleCompare(id); };
   const relax = (fail) => setF((x) => {
-    if (fail.rule === 'budget') {
-      const nightly = perNightBudget(x) + fail.over;
-      return x.budgetMode === 'total' && x.nights ? { ...x, budget: nightly * x.nights } : { ...x, budget: nightly };
-    }
+    if (fail.rule === 'budget') { const n = perNightBudget(x) + fail.over; return x.budgetMode === 'total' && x.nights ? { ...x, budget: n * x.nights } : { ...x, budget: n }; }
     if (fail.rule.startsWith('must:')) return { ...x, must: x.must.filter((m) => m !== fail.amenity), nice: [...x.nice, fail.amenity] };
     if (fail.rule === 'pets') return { ...x, pets: false };
     if (fail.rule === 'kids') return { ...x, kids: 0 };
+    if (fail.rule === 'type') return { ...x, types: [] };
+    if (fail.rule === 'capacity') return x;
     return x;
   });
   const share = async () => {
     const url = window.location.href;
-    const top = list.slice(0, 3).map((r, i) => `${i + 1}. ${r.stay.name}, ${inr(r.stay.price)}/night`).join('\n');
+    const top = list.slice(0, 3).map((r, i) => `${i + 1}. ${r.stay.name}, ${r.stay.area}: ${inr(r.stay.price)}/night`).join('\n');
     const msg = `My ${cityName(f.destination)} stay shortlist on Thikana:\n${top}\n${url}`;
-    if (navigator.share) { try { await navigator.share({ title: 'Thikana shortlist', text: msg }); return; } catch { /* closed or blocked */ } }
+    if (navigator.share) { try { await navigator.share({ title: 'Thikana shortlist', text: msg }); return; } catch { /* closed */ } }
     try { await navigator.clipboard.writeText(msg); setCopied(true); } catch { setCopied(false); }
     setTimeout(() => setCopied(false), 2000);
   };
   const guests = guestsOf(f);
-  const nightly = perNightBudget(f);
-  const summary = [cityName(f.destination), guests ? `${guests} guest${guests > 1 ? 's' : ''}` : '', f.nights ? `${f.nights} night${f.nights > 1 ? 's' : ''}` : '', nightly ? `up to ${inr(nightly)}/night` : 'any budget', ...f.must.map((m) => `${AMENITIES[m]} (must)`), f.pets ? 'with pet' : ''].filter(Boolean).join(' · ');
+  const hidden = funnel[0].n - matches.length;
+  const pick = useCallback((id) => { setActive(id); document.getElementById(`stay-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, []);
+  const summary = [cityName(f.destination), guests ? `${guests} guest${guests > 1 ? 's' : ''}` : '', f.nights ? `${f.nights} night${f.nights > 1 ? 's' : ''}` : '', nightly ? `≤ ${inr(nightly)}/night` : 'any budget', f.area ? `near ${f.area}` : '', ...f.must.map((m) => `${AMENITIES[m]} (must)`), f.pets ? 'with pet' : ''].filter(Boolean).join(' · ');
+  const maxPrice = Math.max(...STAYS.map((s) => s.price));
   return (
-    <main className="results">
+    <main className="page results">
       <div className="reshead">
         <div>
-          <p className="kicker">Step 3 of 3</p>
+          <p className="eyebrow">Step 3 of 3</p>
           <h1>{matches.length ? `${matches.length} stay${matches.length > 1 ? 's' : ''} fit everything` : 'No exact match yet'}</h1>
-          <p className="summary">{summary} <button className="link" onClick={edit}>Change</button></p>
+          <p className="summary">{summary} · {hidden} hidden <button className="link" onClick={edit}>Change filters</button></p>
         </div>
         <div className="resctl">
           <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort">
-            <option value="best">Best fit first</option>
-            <option value="price">Lowest price first</option>
+            <option value="best">Best match</option>
+            <option value="price">Lowest price per night</option>
+            <option value="total">Lowest trip total</option>
+            {origin && <option value="time">Quickest to reach</option>}
           </select>
-          <button className="ghost" onClick={share}>{copied ? 'Copied ✓' : 'Share shortlist'}</button>
+          <div className="seg big"><button className={view === 'list' ? 'on' : ''} onClick={() => setView('list')}>☰ List</button><button className={view === 'map' ? 'on' : ''} onClick={() => setView('map')}>🗺 Map</button></div>
+          <button className="ghost" onClick={share}>{copied ? 'Copied ✓' : '↗ Share'}</button>
         </div>
       </div>
+      <div className="toolrow">
+        <ol className="funnel" aria-label="How the list was narrowed">{funnel.map((s) => <li key={s.label}><b>{s.n}</b> {s.label}</li>)}</ol>
+        <OriginPicker origin={origin} setOrigin={setOrigin} />
+      </div>
+      <p className="notdata">Not in this dataset: {NOT_IN_DATA.join(', ')}. Photos are representative. Check details with the stay before you book.</p>
 
-      <p className="notdata">This dataset has no {NOT_IN_DATA.join(', ')}. Check those with the stay before you book.</p>
-      <ol className="funnel" aria-label="How the list was narrowed">
-        {funnel.map((s) => <li key={s.label}><b>{s.n}</b> {s.label}</li>)}
-      </ol>
-
-      {list.length > 0 && list[0].score < 60 && (
-        <p className="weak">These fit your rules, but none has most of what you’d like. {near.length ? 'The close calls below may be worth a small stretch.' : 'Loosen a nice-to-have or the budget to see more.'}</p>
-      )}
-      {list.length > 0 && (
-        <div className="cards">
-          {list.map((row, i) => (
-            <StayCard key={row.stay.id} row={row} f={f} rank={i + 1} saved={saved.includes(row.stay.id)} toggleSave={toggleSave}
-              inCompare={compare.includes(row.stay.id)} toggleCompare={toggleCmp} open={open} />
-          ))}
-        </div>
-      )}
-
-      {near.length > 0 && (
-        <section className="nearwrap">
-          <h2>Close calls</h2>
-          <p className="muted">Each misses exactly one of your rules. Tap “Relax this rule” to bring it in.</p>
+      <div className={`reslayout ${view}`}>
+        <Refine f={f} setF={setF} maxPrice={maxPrice} />
+        <div className="reslist">
+          {list.length > 0 && list[0].score < 60 && <p className="weak">These fit your rules, but none has most of what you’d like. {near.length ? 'The close calls below may be worth a small stretch.' : 'Loosen a nice-to-have or the budget to see more.'}</p>}
           <div className="cards">
-            {near.map((row) => (
-              <StayCard key={row.stay.id} row={row} f={f} nearMiss relax={relax} saved={saved.includes(row.stay.id)} toggleSave={toggleSave} open={open} />
+            {list.map((row, i) => (
+              <StayCard key={row.stay.id} row={row} f={f} rank={i + 1} saved={saved.includes(row.stay.id)} toggleSave={toggleSave} inCompare={compare.includes(row.stay.id)} toggleCompare={toggleCmp}
+                open={open} ai={ai} origin={origin} active={active} setActive={setActive} />
             ))}
           </div>
-        </section>
-      )}
-
-      {!list.length && !near.length && (
-        <div className="empty">
-          <h2>Nothing close enough</h2>
-          <p>Your rules rule out every stay in {cityName(f.destination)}. Try a higher budget, fewer must-haves, or another place.</p>
-          <button className="primary" onClick={edit}>Change filters</button>
+          {near.length > 0 && (
+            <section className="nearwrap">
+              <h2>Close calls</h2>
+              <p className="muted">Each misses exactly one of your rules. Tap “Relax this rule” to bring it in.</p>
+              <div className="cards">{near.map((row) => <StayCard key={row.stay.id} row={row} f={f} nearMiss relax={relax} saved={saved.includes(row.stay.id)} toggleSave={toggleSave} open={open} origin={origin} active={active} setActive={setActive} />)}</div>
+            </section>
+          )}
+          {!list.length && !near.length && (
+            <div className="empty"><h2>Nothing close enough</h2><p>Your rules rule out every stay in {cityName(f.destination)}. Try a higher budget, fewer must-haves, or another place.</p><button className="primary" onClick={edit}>Change filters</button></div>
+          )}
         </div>
-      )}
+        <div className="resmap">
+          <MapView rows={list} near={near} active={active} onPick={pick} height="100%" />
+          <p className="mapnote">Pins sit at each area’s centre; the dataset has no exact addresses. Gold pins are close calls.</p>
+        </div>
+      </div>
     </main>
   );
 }
 
+/* ---------- Stay page, Saved, Compare ---------- */
 function Modal({ title, close, children, wide }) {
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && close();
     window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', k); document.body.style.overflow = ''; };
   }, [close]);
   return (
     <div className="scrim" onClick={close}>
@@ -436,32 +574,45 @@ function Modal({ title, close, children, wide }) {
   );
 }
 
-function Detail({ stay, f, close, saved, toggleSave }) {
+function StayPage({ stay, f, origin, close, saved, toggleSave }) {
   const [nights, setNights] = useState(Math.max(1, f.nights || 1));
+  const [guests, setGuests] = useState(Math.max(1, guestsOf(f) || 1));
   if (!stay) return null;
-  const adults = Math.max(1, f.adults || 1);
+  const photos = photosFor(stay);
+  const total = stay.price * nights;
+  const fits = guests <= stay.sleeps;
   return (
-    <Modal title={stay.name} close={close}>
-      <Postcard city={stay.city} seed={stay.id.length + stay.price} height={190} label={stay.name} />
+    <Modal title={stay.name} close={close} wide>
+      <Gallery photos={photos} city={stay.city} height={360} big />
       <div className="detail">
-        <p className="where">{stay.area} · {cityName(stay.city)} · {typeName(stay.type)} · ID {stay.id}</p>
-        <h2>{stay.name}</h2>
-        <div className="amen">
-          {Object.entries(AMENITIES).map(([k, v]) => <span key={k} className={stay.amenities.includes(k) ? 'yes' : 'no'}>{stay.amenities.includes(k) ? '✓' : '–'} {v}</span>)}
-          <span className={stay.pets ? 'yes' : 'no'}>{stay.pets ? '✓' : '–'} Pet-friendly</span>
-          <span className={stay.kids ? 'yes' : 'no'}>{stay.kids ? '✓' : '–'} Family-friendly</span>
+        <div className="dhead">
+          <div><p className="where">{stay.area} · {cityName(stay.city)} · {typeName(stay.type)} · ID {stay.id}</p><h2>{stay.name}</h2>
+            <p className="facts">👥 Sleeps {stay.sleeps} · {stay.pets ? '🐾 Pet-friendly' : '🚫 No pets'} · {stay.kids ? '👨‍👩‍👧 Family-friendly' : 'Not marked family-friendly'}</p></div>
+          <button className={saved ? 'ghost' : 'primary'} onClick={toggleSave}>{saved ? '♥ Saved' : '♡ Save'}</button>
         </div>
-        <h3>Not in the dataset</h3>
-        <p className="muted small">{NOT_IN_DATA.join(', ')}. Ask the stay before booking.</p>
-        <h3>Price check</h3>
-        <div className="calc">
-          <Stepper label="Nights" value={nights} set={(v) => setNights(Math.max(1, v))} min={1} max={30} />
-          <div><span className="flabel">Total</span><b>{inr(stay.price * nights)}</b></div>
-          <div><span className="flabel">Per adult ({adults})</span><b>{inr((stay.price * nights) / adults)}</b></div>
-        </div>
-        <p className="muted small">Sleeps {stay.sleeps}. Fictional price from the class dataset, {DATASET.priceUnit}; real prices, taxes and availability will differ.</p>
-        <div className="actions">
-          <button className={saved ? 'ghost' : 'primary'} onClick={toggleSave}>{saved ? '♥ Saved' : '♡ Save this stay'}</button>
+        <div className="dgrid">
+          <div>
+            <h3>Amenities</h3>
+            <div className="amen">{Object.entries(AMENITIES).map(([k, v]) => <span key={k} className={stay.amenities.includes(k) ? 'yes' : 'no'}>{stay.amenities.includes(k) ? '✓' : '–'} {v}</span>)}</div>
+            <h3>Your checklist</h3>
+            <ul className="checks">{checklist(stay, f).map((c) => <li key={c.label} className={c.ok ? 'ok' : c.soft ? 'soft' : 'no'}>{c.ok ? '✓' : '✕'} {c.label}</li>)}</ul>
+            <h3>Getting there</h3>
+            {origin ? <TravelRow origin={origin} stay={stay} /> : <p className="muted small">Pick “Travelling from” on the results page to see flight, car and bike times.</p>}
+            <h3>Not in the dataset</h3>
+            <p className="muted small">{NOT_IN_DATA.join(', ')}. Ask the stay before booking. Photos are representative.</p>
+          </div>
+          <div>
+            <div className="calc">
+              <h3>Price check</h3>
+              <Stepper label="Nights" value={nights} set={(v) => setNights(Math.max(1, v))} min={1} max={30} />
+              <Stepper label="Guests" value={guests} set={(v) => setGuests(Math.max(1, v))} min={1} max={20} />
+              <div className="calcrow"><span>{inr(stay.price)} × {nights} night{nights > 1 ? 's' : ''}</span><b>{inr(total)}</b></div>
+              <div className="calcrow"><span>Per guest</span><b>{inr(total / guests)}</b></div>
+              {!fits && <p className="warnline">Sleeps {stay.sleeps}; you are {guests}.</p>}
+              <p className="muted small">Fictional class-dataset price, before taxes.</p>
+            </div>
+            <div className="minimap"><MapView rows={[{ stay, score: 0, cost: { total } }]} height={220} /></div>
+          </div>
         </div>
       </div>
     </Modal>
@@ -478,8 +629,8 @@ function Saved({ ids, f, close, open, remove }) {
         <ul className="savedlist">
           {stays.map((s) => (
             <li key={s.id}>
-              <button className="link" onClick={() => open(s.id)}>{s.name}</button>
-              <span>{cityName(s.city)} · {inr(s.price)}/night{f.nights ? ` · ${inr(s.price * f.nights)} for ${f.nights}` : ''}</span>
+              <Photo photo={photosFor(s)[0]} city={s.city} w={300} className="thumb" />
+              <div><button className="link" onClick={() => open(s.id)}>{s.name}</button><span>{s.area} · {inr(s.price)}/night{f.nights ? ` · ${inr(s.price * f.nights)} for ${f.nights}` : ''}</span></div>
               <button className="small ghost" onClick={() => remove(s.id)}>Remove</button>
             </li>
           ))}
@@ -489,7 +640,7 @@ function Saved({ ids, f, close, open, remove }) {
   );
 }
 
-function Compare({ ids, f, close }) {
+function Compare({ ids, f, origin, close }) {
   const stays = ids.map((id) => STAYS.find((s) => s.id === id)).filter(Boolean);
   const nights = Math.max(1, f.nights || 1);
   const rows = [
@@ -498,6 +649,7 @@ function Compare({ ids, f, close }) {
     ['Sleeps', (s) => `${s.sleeps}`],
     ['Type', (s) => typeName(s.type)],
     ['Area', (s) => s.area],
+    ...(origin ? [[`Fastest from ${origin.name}`, (s) => { const t = travel(origin.at, s); const b = t.options.find((o) => o.mode === t.best); return `${MODE_ICON[b.mode]} ${fmtHours(b.hours)}`; }]] : []),
     ...Object.entries(AMENITIES).map(([k, v]) => [v, (s) => (s.amenities.includes(k) ? '✓' : '–')]),
     ['Pet-friendly', (s) => (s.pets ? '✓' : '–')],
     ['Family-friendly', (s) => (s.kids ? '✓' : '–')],
@@ -506,12 +658,10 @@ function Compare({ ids, f, close }) {
     <Modal title="Compare stays" close={close} wide>
       <div className="detail">
         <h2>Side by side</h2>
-        <div className="tablewrap">
-          <table className="cmptable">
-            <thead><tr><th />{stays.map((s) => <th key={s.id}>{s.name}</th>)}</tr></thead>
-            <tbody>{rows.map(([label, fn]) => <tr key={label}><th>{label}</th>{stays.map((s) => <td key={s.id}>{fn(s)}</td>)}</tr>)}</tbody>
-          </table>
-        </div>
+        <div className="tablewrap"><table className="cmptable">
+          <thead><tr><th />{stays.map((s) => <th key={s.id}><Photo photo={photosFor(s)[0]} city={s.city} w={300} className="cmpimg" />{s.name}</th>)}</tr></thead>
+          <tbody>{rows.map(([label, fn]) => <tr key={label}><th>{label}</th>{stays.map((s) => <td key={s.id}>{fn(s)}</td>)}</tr>)}</tbody>
+        </table></div>
       </div>
     </Modal>
   );

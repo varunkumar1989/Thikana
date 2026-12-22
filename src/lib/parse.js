@@ -66,7 +66,7 @@ export function emptyFilters() {
   return {
     destination: '', adults: 0, kids: 0, checkIn: '', nights: 0,
     budget: 0, budgetMode: 'night', // 'night' | 'total'
-    must: [], nice: [], pets: false, mood: '',
+    must: [], nice: [], pets: false, mood: '', types: [], area: '',
   };
 }
 
@@ -179,6 +179,13 @@ export function parseTrip(text, today = new Date()) {
   for (const [w, label] of Object.entries(UNSUPPORTED_WORDS)) {
     if (new RegExp(`\\b${w}\\b`).test(s) && !unsupported.includes(label)) unsupported.push(label);
   }
+
+  // 5b. Stay type and preferred area
+  const TYPE_WORDS = { villa: ['villa'], apartment: ['apartment', 'flat'], studio: ['studio'], beachhouse: ['beach house', 'beachhouse'], cottage: ['cottage'], homestay: ['homestay', 'home stay'], bungalow: ['bungalow'] };
+  for (const [t, words] of Object.entries(TYPE_WORDS)) if (words.some((w) => new RegExp(`\\b${w}s?\\b`).test(s))) f.types.push(t);
+  const AREAS = ['North Goa', 'South Goa', 'Candolim', 'Anjuna', 'Calangute', 'Assagao', 'Vagator', 'Morjim', 'Whitefield', 'Indiranagar', 'Madikeri', 'Kushalnagar'];
+  const areaHit = AREAS.find((a) => s.includes(a.toLowerCase()));
+  if (areaHit) f.area = areaHit;
 
   // 6. Pets and mood
   if (/\b(dog|dogs|pet|pets|puppy|cat|kutta|kutte|doggo|pup)\b/.test(s)) f.pets = true;
