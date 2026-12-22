@@ -389,7 +389,7 @@ h3 small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 
   .comparebar { bottom: 82px; }
   .strip { grid-auto-columns: 78%; }
   .quick { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; margin: 0 -14px 14px; padding-left: 14px; padding-right: 14px; }
-  .qchip { white-space: nowrap; }
+  .qchip { white-space: nowrap; flex-shrink: 0; } .qsep { flex-shrink: 0; }
   .tilegrid { grid-template-columns: minmax(0, 1fr); }
   .destgo { top: 12px; right: 12px; }
   .planband { padding: 18px; } .planband .lg { width: 100%; }
