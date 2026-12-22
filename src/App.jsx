@@ -9,6 +9,8 @@ import { useAiExplain } from './lib/ai.js';
 import Photo from './components/Photo.jsx';
 import Gallery from './components/Gallery.jsx';
 import MapView from './components/MapView.jsx';
+import BgVideo from './components/BgVideo.jsx';
+import { CLIP_CREDIT } from './lib/clips.js';
 import Walkthrough from './components/Walkthrough.jsx';
 import Counter from './components/Counter.jsx';
 import './App.css';
@@ -202,6 +204,7 @@ function Home({ text, setText, go, pick, browse, tileProps }) {
     <main className="home">
       <section className="hero">
         <Photo photo={PHOTO_POOL.hero[0]} city="goa" w={2000} className="herobg" eager />
+        <BgVideo className="herovideo" />
         <div className="heroshade" />
         <div className="heroin">
           <p className="eyebrow">Goa · Bangalore · Coorg · English or Hinglish</p>
@@ -213,7 +216,7 @@ function Home({ text, setText, go, pick, browse, tileProps }) {
           </div>
           <div className="heropills"><span>🎙 Speak or type</span><span>⚖ Rules rank, AI never decides</span><span>🗺 Map and travel times</span></div>
         </div>
-        <p className="credit">Photo: {PHOTO_POOL.hero[0].by} / Unsplash</p>
+        <p className="credit">Photo: {PHOTO_POOL.hero[0].by} / Unsplash · {CLIP_CREDIT}</p>
       </section>
 
       <form className="ask" id="plan" ref={box} onSubmit={(e) => { e.preventDefault(); if (text.trim()) go(text); }}>

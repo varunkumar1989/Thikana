@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { inr } from '../lib/rank.js';
+import BgVideo from './BgVideo.jsx';
 
 // A 30-second animated replay of one real run of the engine, with spoken narration.
-// Narration: a recorded voice file per scene if present (public/audio/scene-N.mp3), otherwise the
-// clearest natural voice the browser offers (Edge and Chrome have good Indian English voices).
+// Narration: a studio voice file per scene (public/audio/scene-N.mp3, made with the open Kokoro voice model),
+// falling back to the clearest natural voice the browser offers. Music: public/audio/music.mp3, an original
+// upbeat track made for ThikanawithAI. Behind it all, free stay clips from Pexels.
 const SCENES = [
   { t: 'Say the trip', say: 'Planning a trip? Just say it, the way you’d tell a friend.', d: 5 },
   { t: 'ThikanawithAI reads it', say: 'ThikanawithAI reads it back: three guests, three nights, five thousand a night.', d: 5 },
   { t: 'Rules narrow it down', say: 'Clear rules do the sorting. Twelve stays, eight in Goa, two that tick every box.', d: 5 },
   { t: 'See why each fits', say: 'Each one shows a score, the full trip cost, and exactly why it fits.', d: 5 },
   { t: 'Close calls, not dead ends', say: 'Missed by one rule? See the gap, and bring it back in one tap.', d: 4.5 },
-  { t: 'Save, compare, share', say: 'Save, compare, share with your group. Bas trip batao!', d: 4.5 },
+  { t: 'Save, compare, share', say: 'Save, compare, and share with your group. Bas, trip batao!', d: 4.5 },
 ];
 // Natural-sounding voices first; robotic system voices last.
 const VOICE_PREFS = [/Neerja.*Natural/i, /Prabhat.*Natural/i, /Natural/i, /Google.*(India|IN)/i, /Google UK English Female/i, /Google US English/i, /Samantha|Veena|Rishi|Karen|Moira/i];
@@ -21,34 +23,30 @@ function bestVoice() {
 }
 const TOTAL = SCENES.reduce((a, s) => a + s.d, 0);
 const MIN_VISUAL = 2.6; // seconds a scene stays on screen before an early cut to the next
-const CHORDS = [[261.6, 329.6, 392, 493.9], [220, 261.6, 329.6, 392], [174.6, 220, 261.6, 329.6], [196, 246.9, 293.7, 392], [220, 261.6, 329.6, 440], [261.6, 329.6, 392, 523.3]];
+const UP = 0.5; const DUCK = 0.16; // music volume normally and under the voice
 
-// A soft music bed made in the browser (no audio files): a warm chord per scene, quieter under the voice,
-// and a light chime on each cut.
+// Background music from a file, eased up and down so it sits quietly under the voice.
 function useMusic() {
-  const ctx = useRef(null); const bus = useRef(null); const voices = useRef([]);
-  const start = () => {
+  const el = useRef(null); const fade = useRef(null);
+  const level = (v, secs = 0.6) => {
+    const a = el.current; if (!a) return;
+    clearInterval(fade.current);
+    const from = a.volume; const steps = Math.max(1, Math.round(secs * 20)); let k = 0;
+    fade.current = setInterval(() => {
+      k += 1; a.volume = Math.max(0, Math.min(1, from + ((v - from) * k) / steps));
+      if (k >= steps) { clearInterval(fade.current); if (v === 0) a.pause(); }
+    }, 50);
+  };
+  const start = (fromTop) => {
     try {
-      if (!ctx.current) {
-        const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
-        ctx.current = new C();
-        const lp = ctx.current.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
-        bus.current = ctx.current.createGain(); bus.current.gain.value = 0;
-        lp.connect(bus.current); bus.current.connect(ctx.current.destination);
-        voices.current = [0, 1, 2, 3].map(() => { const o = ctx.current.createOscillator(); o.type = 'triangle'; const g = ctx.current.createGain(); g.gain.value = 0.25; o.connect(g); g.connect(lp); o.start(); return o; });
-      }
-      ctx.current.resume?.();
+      if (!el.current) { el.current = new Audio(`${import.meta.env.BASE_URL}audio/music.mp3`); el.current.loop = true; el.current.volume = 0; }
+      if (fromTop) el.current.currentTime = 0;
+      el.current.play().catch(() => {});
     } catch { /* no audio */ }
   };
-  const level = (v, secs = 0.6) => { if (!ctx.current) return; const n = ctx.current.currentTime; bus.current.gain.cancelScheduledValues(n); bus.current.gain.setTargetAtTime(v, n, secs / 3); };
-  const chord = (i) => {
-    if (!ctx.current) return; const n = ctx.current.currentTime;
-    CHORDS[i % CHORDS.length].forEach((f, k) => voices.current[k]?.frequency.setTargetAtTime(f / 2, n, 0.25));
-    try { const o = ctx.current.createOscillator(); const g = ctx.current.createGain(); o.type = 'sine'; o.frequency.value = 1318.5; g.gain.setValueAtTime(0.0001, n); g.gain.exponentialRampToValueAtTime(0.05, n + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, n + 0.6); o.connect(g); g.connect(ctx.current.destination); o.start(n); o.stop(n + 0.65); } catch { /* none */ }
-  };
-  const stop = () => level(0, 0.4);
-  useEffect(() => () => { try { ctx.current?.close(); } catch { /* none */ } }, []);
-  return { start, level, chord, stop };
+  const stop = () => level(0, 0.5);
+  useEffect(() => () => { clearInterval(fade.current); try { el.current?.pause(); } catch { /* none */ } }, []);
+  return { start, level, stop };
 }
 
 const SENTENCE = 'Hum 2 log aur ek bacha, Goa 10 Jan se 13 Jan, total budget 15k, beach ke paas';
@@ -102,8 +100,7 @@ export default function Walkthrough({ demoRows = [] }) {
     setTimeout(() => { if (sceneAt(tRef.current) === i) { const nx = startOf(i + 1); tRef.current = nx; setT(nx); } }, wait + 120);
   };
   useEffect(() => { if (canSpeak) { window.speechSynthesis.getVoices(); window.speechSynthesis.onvoiceschanged = () => window.speechSynthesis.getVoices(); } }, [canSpeak]);
-  useEffect(() => { if (playing && music) { bed.start(); bed.level(talking.current ? 0.05 : 0.09); } else bed.stop(); }, [playing, music]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (playing && music) bed.chord(scene); }, [scene, playing, music]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (playing && music) { bed.start(tRef.current < 0.2); bed.level(talking.current ? DUCK : UP); } else bed.stop(); }, [playing, music]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const audio = useRef(null);
   const stopAll = () => { talking.current = false; try { audio.current?.pause(); } catch { /* none */ } if (canSpeak) window.speechSynthesis.cancel(); };
@@ -115,8 +112,8 @@ export default function Walkthrough({ demoRows = [] }) {
       const v = bestVoice();
       if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-IN';
       u.rate = Math.min(1.7, 1.12 * speed); u.pitch = 1.03;
-      u.onstart = () => { talking.current = true; if (music) bed.level(0.045, 0.3); };
-      u.onend = () => { if (music) bed.level(0.09, 0.5); lineDone(i); };
+      u.onstart = () => { talking.current = true; if (music) bed.level(DUCK, 0.3); };
+      u.onend = () => { if (music) bed.level(UP, 0.5); lineDone(i); };
       u.onerror = () => { talking.current = false; };
       talking.current = true;
       window.speechSynthesis.speak(u);
@@ -131,9 +128,9 @@ export default function Walkthrough({ demoRows = [] }) {
     a.playbackRate = speed;
     audio.current = a;
     const i = scene;
-    a.onended = () => { if (music) bed.level(0.09, 0.5); lineDone(i); };
+    a.onended = () => { if (music) bed.level(UP, 0.5); lineDone(i); };
     talking.current = true;
-    a.play().then(() => { if (music) bed.level(0.045, 0.3); }).catch(() => speak(i)); // no recorded file: use the browser voice
+    a.play().then(() => { if (music) bed.level(DUCK, 0.3); }).catch(() => speak(i)); // no recorded file: use the browser voice
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scene, playing, sound, speed]);
   useEffect(() => () => stopAll(), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -146,6 +143,8 @@ export default function Walkthrough({ demoRows = [] }) {
     <div className="walk">
       <div className="walkhead"><span className="dot r" /><span className="dot y" /><span className="dot g" /><span>thikanawithai · replay of a real run</span><span className="len">▶ {Math.round(TOTAL)} sec</span></div>
       <div className="walkstage">
+        <BgVideo className="wsvideo" index={scene} active={playing || t > 0.1} />
+        <div className="wsshade" />
         <div className="wsbar" aria-hidden>{SCENES.map((x, i) => <i key={x.t}><b style={{ width: `${i < scene ? 100 : i > scene ? 0 : Math.min(100, (local / x.d) * 100)}%` }} /></i>)}</div>
         <span className="wstag">{scene + 1} / {SCENES.length} · {SCENES[scene].t}</span>
         {!playing && t < 0.1 && (

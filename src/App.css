@@ -411,3 +411,10 @@ div.photo .postcard { height: 100% !important; }
 .btns button.off { opacity: .45; }
 .wscard .r small { display: inline; color: var(--muted); font-weight: 700; margin-left: 2px; }
 .wscard .r span { display: block; }
+
+/* Background stay video (hero and replay) */
+.bgvideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 1.2s ease; pointer-events: none; }
+.bgvideo.show { opacity: 1; }
+.wsvideo.show { opacity: .55; }
+.wsshade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15,23,42,.55), rgba(15,23,42,.35) 40%, rgba(15,23,42,.8)); pointer-events: none; }
+.walkstage > .ws, .walkstage > .caption, .walkstage > .wsbar, .walkstage > .wstag, .walkstage > .bigplay { z-index: 2; }
