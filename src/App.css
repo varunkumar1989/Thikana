@@ -409,3 +409,5 @@ div.photo .postcard { height: 100% !important; }
 .wschips span, .wscard, .wsfunnel div { transition-duration: .28s; }
 .caption { font-size: 15px; font-weight: 600; text-shadow: 0 1px 8px rgba(0,0,0,.5); }
 .btns button.off { opacity: .45; }
+.wscard .r small { display: inline; color: var(--muted); font-weight: 700; margin-left: 2px; }
+.wscard .r span { display: block; }

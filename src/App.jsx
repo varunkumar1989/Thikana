@@ -209,7 +209,7 @@ function Home({ text, setText, go, pick, browse, tileProps }) {
           <p className="sub">Say your trip the way you’d tell a friend. ThikanawithAI shows exactly what it understood, ranks stays with rules you can check, and gives you the whole-trip cost.</p>
           <div className="herocta">
             <button className="primary lg" onClick={() => { box.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); box.current?.querySelector('textarea')?.focus(); }}>Start your trip →</button>
-            <button className="glass lg" onClick={() => walk.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>▶ Watch a 40-sec replay</button>
+            <button className="glass lg" onClick={() => walk.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>▶ Watch the 30-sec replay</button>
           </div>
           <div className="heropills"><span>🎙 Speak or type</span><span>⚖ Rules rank, AI never decides</span><span>🗺 Map and travel times</span></div>
         </div>
