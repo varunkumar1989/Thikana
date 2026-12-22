@@ -398,3 +398,4 @@ h3 small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 
 .postcard { display: block; width: 100%; height: 100%; }
 div.photo .postcard { height: 100% !important; }
 .brand em { font-style: normal; color: var(--brand); font-weight: 800; }
+#featured, #how, #destinations { scroll-margin-top: 84px; }

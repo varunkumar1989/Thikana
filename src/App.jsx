@@ -110,7 +110,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <button className="brand" onClick={() => setStep('home')} aria-label="ThikanawithAI home"><span className="logo" aria-hidden>ठि</span>Thikana<em>withAI</em></button>
+        <button className="brand" onClick={() => setStep('home')} aria-label="ThikanawithAI home"><span className="logo" aria-hidden>ठि</span><span>Thikana<em>withAI</em></span></button>
         <nav className="mainnav" aria-label="Main">
           <button className={step === 'explore' ? 'on' : ''} onClick={() => browse(ex.city)}>Explore stays</button>
           <button onClick={() => goSection('destinations')}>Destinations</button>
@@ -159,7 +159,7 @@ export default function App() {
 
       <footer className="foot">
         <div className="footin">
-          <div><b className="brand small"><span className="logo" aria-hidden>ठि</span>Thikana<em>withAI</em></b><p>Tell your trip once. Rules rank, you decide.</p></div>
+          <div><b className="brand small"><span className="logo" aria-hidden>ठि</span><span>Thikana<em>withAI</em></span></b><p>Tell your trip once. Rules rank, you decide.</p></div>
           <div><p>Data: {DATASET.name} v{DATASET.version}, {STAYS.length} fictional stays, prices {DATASET.priceUnit}.</p>
             <p>Photos are representative, from Unsplash, by {PHOTO_CREDITS.join(', ')}. Map © OpenStreetMap contributors.</p>
             <p>A portfolio project by Varun Kumar · <a href="./PRD.md" target="_blank" rel="noreferrer">Read the PRD</a></p></div>
