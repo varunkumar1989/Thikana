@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { inr } from '../lib/rank.js';
 
-// A 40-second animated replay of one real run of the engine, with spoken narration.
+// A 30-second animated replay of one real run of the engine, with spoken narration.
 // Narration: a recorded voice file per scene if present (public/audio/scene-N.mp3), otherwise the
 // clearest natural voice the browser offers (Edge and Chrome have good Indian English voices).
 const SCENES = [
