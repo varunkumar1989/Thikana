@@ -1,0 +1,203 @@
+{
+  "dataset_name": "AI Stay Recommender - Shared Classroom Dataset",
+  "version": "1.0",
+  "currency": "INR",
+  "price_unit": "per night",
+  "fictional_data": true,
+  "properties": [
+    {
+      "id": "GOA001",
+      "name": "Sea Breeze Villa",
+      "destination": "Goa",
+      "area": "North Goa",
+      "nightly_price_inr": 4800,
+      "stay_type": "Villa",
+      "capacity": 6,
+      "amenities": [
+        "Swimming Pool",
+        "Beach Nearby",
+        "WiFi",
+        "Kitchen"
+      ],
+      "pet_friendly": true,
+      "family_friendly": true
+    },
+    {
+      "id": "GOA002",
+      "name": "Palm Grove Apartment",
+      "destination": "Goa",
+      "area": "Candolim",
+      "nightly_price_inr": 3200,
+      "stay_type": "Apartment",
+      "capacity": 4,
+      "amenities": [
+        "WiFi",
+        "Kitchen",
+        "Parking"
+      ],
+      "pet_friendly": false,
+      "family_friendly": true
+    },
+    {
+      "id": "GOA003",
+      "name": "Sunset Beach House",
+      "destination": "Goa",
+      "area": "Anjuna",
+      "nightly_price_inr": 5500,
+      "stay_type": "Beach House",
+      "capacity": 8,
+      "amenities": [
+        "Beach Nearby",
+        "Swimming Pool",
+        "WiFi"
+      ],
+      "pet_friendly": true,
+      "family_friendly": true
+    },
+    {
+      "id": "GOA004",
+      "name": "Coastal Nest",
+      "destination": "Goa",
+      "area": "Calangute",
+      "nightly_price_inr": 2800,
+      "stay_type": "Apartment",
+      "capacity": 3,
+      "amenities": [
+        "WiFi",
+        "Kitchen",
+        "Beach Nearby"
+      ],
+      "pet_friendly": false,
+      "family_friendly": false
+    },
+    {
+      "id": "GOA005",
+      "name": "Casa Verde Villa",
+      "destination": "Goa",
+      "area": "Assagao",
+      "nightly_price_inr": 6000,
+      "stay_type": "Villa",
+      "capacity": 8,
+      "amenities": [
+        "Swimming Pool",
+        "Garden",
+        "WiFi",
+        "Kitchen"
+      ],
+      "pet_friendly": true,
+      "family_friendly": true
+    },
+    {
+      "id": "GOA006",
+      "name": "Ocean View Studio",
+      "destination": "Goa",
+      "area": "Vagator",
+      "nightly_price_inr": 3800,
+      "stay_type": "Studio",
+      "capacity": 2,
+      "amenities": [
+        "Beach Nearby",
+        "WiFi",
+        "Balcony"
+      ],
+      "pet_friendly": false,
+      "family_friendly": false
+    },
+    {
+      "id": "BLR001",
+      "name": "Garden Retreat",
+      "destination": "Bangalore",
+      "area": "Whitefield",
+      "nightly_price_inr": 2500,
+      "stay_type": "Apartment",
+      "capacity": 3,
+      "amenities": [
+        "Garden",
+        "WiFi",
+        "Kitchen"
+      ],
+      "pet_friendly": true,
+      "family_friendly": true
+    },
+    {
+      "id": "BLR002",
+      "name": "Urban Loft",
+      "destination": "Bangalore",
+      "area": "Indiranagar",
+      "nightly_price_inr": 3500,
+      "stay_type": "Studio",
+      "capacity": 2,
+      "amenities": [
+        "WiFi",
+        "Workspace",
+        "Kitchen"
+      ],
+      "pet_friendly": false,
+      "family_friendly": false
+    },
+    {
+      "id": "COO001",
+      "name": "Lakeview Cottage",
+      "destination": "Coorg",
+      "area": "Madikeri",
+      "nightly_price_inr": 4200,
+      "stay_type": "Cottage",
+      "capacity": 5,
+      "amenities": [
+        "Lake View",
+        "Garden",
+        "WiFi"
+      ],
+      "pet_friendly": true,
+      "family_friendly": true
+    },
+    {
+      "id": "COO002",
+      "name": "Misty Hills Stay",
+      "destination": "Coorg",
+      "area": "Kushalnagar",
+      "nightly_price_inr": 3000,
+      "stay_type": "Homestay",
+      "capacity": 4,
+      "amenities": [
+        "Mountain View",
+        "Garden",
+        "Kitchen"
+      ],
+      "pet_friendly": false,
+      "family_friendly": true
+    },
+    {
+      "id": "GOA007",
+      "name": "The Family Haven",
+      "destination": "Goa",
+      "area": "South Goa",
+      "nightly_price_inr": 4500,
+      "stay_type": "Villa",
+      "capacity": 6,
+      "amenities": [
+        "Swimming Pool",
+        "Kitchen",
+        "Parking"
+      ],
+      "pet_friendly": false,
+      "family_friendly": true
+    },
+    {
+      "id": "GOA008",
+      "name": "Beachside Bungalow",
+      "destination": "Goa",
+      "area": "Morjim",
+      "nightly_price_inr": 5000,
+      "stay_type": "Bungalow",
+      "capacity": 5,
+      "amenities": [
+        "Beach Nearby",
+        "Garden",
+        "WiFi"
+      ],
+      "pet_friendly": true,
+      "family_friendly": true
+    }
+  ]
+}

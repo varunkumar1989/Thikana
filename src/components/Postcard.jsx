@@ -1,6 +1,8 @@
 // An original illustrated "postcard" per destination, so the demo never shows misleading stock photos.
 const SCENES = {
   goa: { sky: ['#FFD9A8', '#FF9F6E'], ground: '#1E7A86', accent: '#F6C453', kind: 'sea' },
+  bangalore: { sky: ['#E3E7F5', '#B9C3E6'], ground: '#3A4A7A', accent: '#F2A541', kind: 'city' },
+  coorg: { sky: ['#DDEED7', '#A9CF9B'], ground: '#3F7D45', accent: '#E9F5E1', kind: 'hills' },
   pondicherry: { sky: ['#FCE7C8', '#F4B183'], ground: '#2C6E9B', accent: '#F2E8D5', kind: 'sea' },
   rishikesh: { sky: ['#CDE7E2', '#8FC1B5'], ground: '#3C7A6B', accent: '#F2A541', kind: 'river' },
   munnar: { sky: ['#DDEED7', '#A9CF9B'], ground: '#3F7D45', accent: '#E9F5E1', kind: 'hills' },
@@ -40,6 +42,13 @@ export default function Postcard({ city, seed = 0, label, height = 150 }) {
         <rect x="0" y="105" width="320" height="45" fill={sc.ground} />
         <path d="M110 105 V62 Q160 20 210 62 V105 H190 V70 Q160 42 130 70 V105Z" fill="#E7A27F" />
         <rect x="100" y="56" width="120" height="8" fill={sc.accent} />
+      </>)}
+      {sc.kind === 'city' && (<>
+        {[[20, 60, 50], [75, 40, 70], [118, 55, 48], [170, 30, 85], [220, 50, 60], [272, 38, 72]].map(([x, w, h], i) => (
+          <rect key={i} x={x} y={150 - h - 20} width={w * 0.7} height={h + 20} rx="3" fill={sc.ground} opacity={0.75 + (i % 2) * 0.25} />
+        ))}
+        <rect x="0" y="130" width="320" height="20" fill="#2E8B57" />
+        {[...Array(7)].map((_, i) => <circle key={i} cx={20 + i * 48} cy="128" r="10" fill="#3FA36B" />)}
       </>)}
       {sc.kind === 'snow' && (<>
         <path d="M0 105 L60 45 L110 95 L170 30 L240 100 L290 60 L320 85 V150 H0Z" fill={sc.ground} />

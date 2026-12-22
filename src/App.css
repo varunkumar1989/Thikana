@@ -163,3 +163,5 @@ h3 small { font-family: 'Inter', sans-serif; font-weight: 400; color: var(--mute
 .why, .consider { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
 .detail .consider { margin-top: 6px; }
 .weak { background: #fff3dc; border: 1px solid #f3d39b; border-radius: 12px; padding: 10px 14px; margin: -8px 0 18px; font-size: 14px; }
+.notdata { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+.chipnote { font-size: 13px; color: var(--muted); align-self: center; }

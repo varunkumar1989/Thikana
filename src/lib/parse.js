@@ -11,34 +11,31 @@ const NUM = '(\\d+|one|two|three|four|five|six|seven|eight|nine|ten|ek|do|teen|c
 const toNum = (s) => (/^\d+$/.test(s) ? parseInt(s, 10) : NUM_WORDS[s]);
 
 const PLACE_ALIASES = {
-  goa: ['goa', 'north goa', 'south goa', 'calangute', 'baga', 'anjuna', 'palolem', 'candolim'],
-  pondicherry: ['pondicherry', 'pondy', 'puducherry', 'pondi', 'auroville'],
-  rishikesh: ['rishikesh', 'rishikesh', 'tapovan'],
-  munnar: ['munnar'],
-  jaipur: ['jaipur', 'pink city'],
-  manali: ['manali', 'old manali', 'solang'],
+  goa: ['goa', 'north goa', 'south goa', 'calangute', 'baga', 'anjuna', 'candolim', 'assagao', 'vagator', 'morjim'],
+  bangalore: ['bangalore', 'bengaluru', 'blr', 'whitefield', 'indiranagar'],
+  coorg: ['coorg', 'kodagu', 'madikeri', 'kushalnagar'],
 };
-// Places people often ask for that this demo does not cover. We say so instead of guessing.
-const KNOWN_UNCOVERED = ['ooty', 'kodaikanal', 'shimla', 'kasol', 'udaipur', 'coorg', 'kerala', 'alleppey', 'darjeeling', 'gangtok', 'mussoorie', 'nainital', 'varanasi', 'agra', 'mumbai', 'delhi', 'bangalore', 'bengaluru', 'hyderabad', 'chennai', 'pune', 'kolkata', 'leh', 'ladakh', 'andaman', 'lonavala', 'mahabaleshwar', 'hampi', 'gokarna', 'jaisalmer', 'jodhpur', 'dharamshala', 'mcleodganj', 'srinagar', 'gulmarg', 'kochi', 'wayanad'];
+// Places people often ask for that this dataset does not cover. We say so instead of guessing.
+const KNOWN_UNCOVERED = ['ooty', 'kodaikanal', 'shimla', 'manali', 'kasol', 'udaipur', 'jaipur', 'kerala', 'munnar', 'alleppey', 'pondicherry', 'pondy', 'rishikesh', 'darjeeling', 'gangtok', 'mussoorie', 'nainital', 'varanasi', 'agra', 'mumbai', 'delhi', 'hyderabad', 'chennai', 'mysore', 'mysuru', 'chikmagalur', 'wayanad', 'pune', 'kolkata', 'leh', 'ladakh', 'andaman', 'lonavala', 'mahabaleshwar', 'hampi', 'gokarna', 'jaisalmer', 'jodhpur', 'dharamshala', 'mcleodganj', 'srinagar', 'gulmarg', 'kochi'];
 
 const AMENITY_WORDS = {
   pool: ['pool', 'swimming'],
-  beach: ['beach', 'sea side', 'seaside', 'samundar', 'samandar', 'beachside', 'beach side'],
-  breakfast: ['breakfast', 'nashta', 'nasta', 'nashtaa'],
+  beach: ['beach', 'sea side', 'seaside', 'samundar', 'samandar', 'beachside', 'beach side', 'sea view'],
   wifi: ['wifi', 'wi-fi', 'internet'],
   workspace: ['workspace', 'work desk', 'desk', 'laptop', 'wfh', 'work from', 'workation', 'office work', 'meetings'],
   kitchen: ['kitchen', 'cook', 'cooking', 'rasoi'],
   parking: ['parking', 'park the car', 'our car', 'driving down', 'road trip'],
-  ac: [' ac ', 'a/c', 'air con', 'aircon', 'air-con', 'ac room'],
   balcony: ['balcony'],
   garden: ['garden', 'lawn'],
-  view: ['view', 'nazara', 'scenic'],
+  lakeview: ['lake view', 'lakeview', 'lake'],
+  mountainview: ['mountain view', 'mountains', 'hill view', 'hills view', 'pahad'],
 };
 const UNSUPPORTED_WORDS = {
+  breakfast: 'Breakfast', nashta: 'Breakfast', nasta: 'Breakfast', ac: 'AC', 'a/c': 'AC', 'air con': 'AC',
   gym: 'Gym', spa: 'Spa', jacuzzi: 'Jacuzzi', sauna: 'Sauna', bar: 'Bar', lift: 'Lift', elevator: 'Lift',
   wheelchair: 'Wheelchair access', 'airport pickup': 'Airport pickup', 'airport transfer': 'Airport pickup',
   jain: 'Jain food', 'pure veg': 'Pure veg kitchen', 'ev charging': 'EV charging', smoking: 'Smoking rooms',
-  'room service': 'Room service', laundry: 'Laundry',
+  'room service': 'Room service', laundry: 'Laundry', 'free cancellation': 'Cancellation policy', refundable: 'Cancellation policy',
 };
 const MUST_CUES = /\b(need|needs|want|wants|must|chahiye|chaiye|zaroor|zaruri|required|require|essential|non negotiable|have to have|should have|compulsory)\b/;
 const NICE_CUES = /\b(nice to have|would be nice|prefer|preferably|if possible|ho to accha|ho toh accha|bonus|ideally|maybe)\b/;
@@ -171,7 +168,6 @@ export function parseTrip(text, today = new Date()) {
     for (const c of clauses) {
       const cc = ` ${c} `;
       if (words.some((w) => cc.includes(w.startsWith(' ') ? w : ` ${w}`) || cc.includes(w))) {
-        if (code === 'view' && /\bview\b/.test(cc) && /\b(overview|review)\b/.test(cc)) continue;
         if (NICE_CUES.test(cc)) { if (!f.nice.includes(code)) f.nice.push(code); }
         else if (MUST_CUES.test(cc) || MUST_CUES.test(s) && !NICE_CUES.test(s)) { if (!f.must.includes(code)) f.must.push(code); }
         else if (!f.nice.includes(code)) f.nice.push(code);

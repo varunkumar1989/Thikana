@@ -1,22 +1,21 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { DESTINATIONS, AMENITIES, STAYS } from './data/stays.js';
+import { DESTINATIONS, AMENITIES, STAYS, DATASET, NOT_IN_DATA } from './data/stays.js';
 import { parseTrip, emptyFilters, guestsOf, perNightBudget } from './lib/parse.js';
-import { rankStays, explain, inr, cityName, typeName, capacityOf } from './lib/rank.js';
+import { rankStays, explain, inr, cityName, typeName } from './lib/rank.js';
 import { encodeTrip, decodeTrip } from './lib/share.js';
 import Postcard from './components/Postcard.jsx';
 import './App.css';
 
 const EXAMPLES = [
   'Hum 2 log aur ek bacha, Goa jaana hai 10 Jan se 13 Jan, total budget 15k, beach ke paas, breakfast chahiye',
-  'Me and my wife, Pondy for the weekend, under ₹4,000 a night, sea view would be nice',
-  'Solo workation in Manali for 5 nights, need wifi and a desk, max 3k',
-  'Group of 8 going to Rishikesh for 2 nights with our dog, want a pool, budget 50k total',
+  'Me and my wife, Coorg for the weekend, under ₹4,500 a night, lake view would be nice',
+  'Solo work trip to Bangalore for 3 nights, need wifi and a desk, max 4k',
+  'Group of 6 going to Goa for 2 nights with our dog, want a pool, budget 12k total',
 ];
-const MOODS = { '': 'Any', family: 'Family', couple: 'Couple', group: 'Group', workation: 'Workation', budget: 'Budget' };
 
 function useLocalList(key) {
   const [list, setList] = useState(() => { try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; } });
-  useEffect(() => { localStorage.setItem(key, JSON.stringify(list)); }, [key, list]);
+  useEffect(() => { try { localStorage.setItem(key, JSON.stringify(list)); } catch { /* storage blocked: keep in memory */ } }, [key, list]);
   const toggle = (id) => setList((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]));
   return [list, toggle, setList];
 }
@@ -40,9 +39,11 @@ export default function App() {
 
   useEffect(() => { window.scrollTo({ top: 0, behavior: 'smooth' }); }, [step]);
   useEffect(() => {
-    const url = new URL(window.location.href);
-    if (step === 'results') url.searchParams.set('trip', encodeTrip(f)); else url.searchParams.delete('trip');
-    window.history.replaceState(null, '', url);
+    try {
+      const url = new URL(window.location.href);
+      if (step === 'results') url.searchParams.set('trip', encodeTrip(f)); else url.searchParams.delete('trip');
+      window.history.replaceState(null, '', url);
+    } catch { /* some hosts block URL changes; sharing still copies the shortlist text */ }
   }, [step, f]);
 
   const go = (sentence) => {
@@ -86,7 +87,7 @@ export default function App() {
       {panel === 'compare' && <Compare ids={compare} f={f} close={() => setPanel(null)} />}
 
       <footer className="foot">
-        Thikana · a portfolio demo by Varun Kumar. Sample stays and prices are invented; illustrations, not photos. Rules rank every stay, so the same trip always gives the same list.
+        Thikana · a portfolio demo by Varun Kumar · Data: {DATASET.name} v{DATASET.version} ({STAYS.length} fictional stays, prices {DATASET.priceUnit}). Illustrations, not photos. Rules rank every stay, so the same trip always gives the same list.
       </footer>
     </div>
   );
@@ -111,7 +112,7 @@ function Home({ text, setText, go, pick }) {
   return (
     <main className="home">
       <section className="hero">
-        <p className="kicker">Stays for Indian trips · English or Hinglish</p>
+        <p className="kicker">Goa · Bangalore · Coorg · English or Hinglish</p>
         <h1>Bas trip batao.<br /><em>Sahi thikana</em> hum dhoondhenge.</h1>
         <p className="sub">Tell your trip the way you would tell a friend. Thikana reads it, shows you exactly what it understood, and gives you a short list with the full trip cost and honest trade-offs.</p>
         <form className="ask" onSubmit={(e) => { e.preventDefault(); if (text.trim()) go(text); }}>
@@ -194,7 +195,7 @@ function Confirm({ text, read, f, setF, back, next }) {
       {read.uncoveredPlace && (
         <div className="alert warn"><b>We don’t cover {read.uncoveredPlace} yet.</b> Thikana has stays in {DESTINATIONS.map((d) => d.name).join(', ')}. Pick one below, or I won’t guess.</div>
       )}
-      {missing.length > 0 && <div className="alert">I still need: <b>{missing.join(', ')}</b>.</div>}
+      {missing.length > 0 && <div className="alert">Please add: <b>{missing.join(', ')}</b>. Results work without them, but the total cost and size check need them.</div>}
 
       <div className="grid">
         <label className="field">
@@ -236,9 +237,7 @@ function Confirm({ text, read, f, setF, back, next }) {
       </div>
       <div className="chips">
         <button type="button" className={`chip ${f.pets ? 'must' : ''}`} onClick={() => set('pets', !f.pets)}>🐾 Bringing a pet</button>
-        {Object.entries(MOODS).map(([k, v]) => (
-          <button key={k || 'any'} type="button" className={`chip mood ${f.mood === k ? 'on' : ''}`} onClick={() => set('mood', k)}>Trip mood: {v}</button>
-        ))}
+        <span className="chipnote">Kids make “family-friendly” a must.</span>
       </div>
 
       {(read.notes.length > 0 || read.unsupported.length > 0) && (
@@ -285,7 +284,7 @@ function StayCard({ row, f, rank, saved, toggleSave, inCompare, toggleCompare, o
           <div>
             <p className="where">{stay.area} · {cityName(stay.city)} · {typeName(stay.type)}</p>
             <h3 onClick={() => open(stay.id)}>{stay.name}</h3>
-            <p className="facts">Sleeps {stay.sleeps}{stay.extraBed ? ' +1 extra bed' : ''} · {stay.freeCancel ? 'Free cancellation' : 'Non-refundable'}{stay.pets ? ' · Pets ok' : ''}</p>
+            <p className="facts">Sleeps {stay.sleeps}{stay.pets ? ' · Pet-friendly' : ''}{stay.kids ? ' · Family-friendly' : ''}</p>
           </div>
           {!nearMiss && <ScoreRing score={score} />}
         </div>
@@ -373,6 +372,7 @@ function Results({ f, setF, saved, toggleSave, compare, toggleCompare, open, edi
         </div>
       </div>
 
+      <p className="notdata">This dataset has no {NOT_IN_DATA.join(', ')}. Check those with the stay before you book.</p>
       <ol className="funnel" aria-label="How the list was narrowed">
         {funnel.map((s) => <li key={s.label}><b>{s.n}</b> {s.label}</li>)}
       </ol>
@@ -436,23 +436,22 @@ function Detail({ stay, f, close, saved, toggleSave }) {
     <Modal title={stay.name} close={close}>
       <Postcard city={stay.city} seed={stay.id.length + stay.price} height={190} label={stay.name} />
       <div className="detail">
-        <p className="where">{stay.area} · {cityName(stay.city)} · {typeName(stay.type)} · {stay.centreKm} km from the centre</p>
+        <p className="where">{stay.area} · {cityName(stay.city)} · {typeName(stay.type)} · ID {stay.id}</p>
         <h2>{stay.name}</h2>
         <div className="amen">
           {Object.entries(AMENITIES).map(([k, v]) => <span key={k} className={stay.amenities.includes(k) ? 'yes' : 'no'}>{stay.amenities.includes(k) ? '✓' : '–'} {v}</span>)}
-          <span className={stay.pets ? 'yes' : 'no'}>{stay.pets ? '✓' : '–'} Pets</span>
-          <span className={stay.kids ? 'yes' : 'no'}>{stay.kids ? '✓' : '–'} Kids</span>
+          <span className={stay.pets ? 'yes' : 'no'}>{stay.pets ? '✓' : '–'} Pet-friendly</span>
+          <span className={stay.kids ? 'yes' : 'no'}>{stay.kids ? '✓' : '–'} Family-friendly</span>
         </div>
-        <h3>Good to know</h3>
-        <ul className="why">{stay.highlights.map((h) => <li key={h}>{h}</li>)}</ul>
-        <ul className="consider">{stay.watchOuts.map((h) => <li key={h}>{h}</li>)}{!stay.freeCancel && <li>Non-refundable rate</li>}</ul>
+        <h3>Not in the dataset</h3>
+        <p className="muted small">{NOT_IN_DATA.join(', ')}. Ask the stay before booking.</p>
         <h3>Price check</h3>
         <div className="calc">
           <Stepper label="Nights" value={nights} set={(v) => setNights(Math.max(1, v))} min={1} max={30} />
           <div><span className="flabel">Total</span><b>{inr(stay.price * nights)}</b></div>
           <div><span className="flabel">Per adult ({adults})</span><b>{inr((stay.price * nights) / adults)}</b></div>
         </div>
-        <p className="muted small">Sleeps {stay.sleeps}{stay.extraBed ? `, ${capacityOf(stay)} with the extra bed` : ''}. Sample price before taxes; real prices and availability will differ.</p>
+        <p className="muted small">Sleeps {stay.sleeps}. Fictional price from the class dataset, {DATASET.priceUnit}; real prices, taxes and availability will differ.</p>
         <div className="actions">
           <button className={saved ? 'ghost' : 'primary'} onClick={toggleSave}>{saved ? '♥ Saved' : '♡ Save this stay'}</button>
         </div>
@@ -488,14 +487,12 @@ function Compare({ ids, f, close }) {
   const rows = [
     ['Per night', (s) => inr(s.price)],
     [`Total, ${nights} night${nights > 1 ? 's' : ''}`, (s) => inr(s.price * nights)],
-    ['Sleeps', (s) => `${s.sleeps}${s.extraBed ? ' +1' : ''}`],
+    ['Sleeps', (s) => `${s.sleeps}`],
     ['Type', (s) => typeName(s.type)],
-    ['From centre', (s) => `${s.centreKm} km`],
-    ['Cancellation', (s) => (s.freeCancel ? 'Free' : 'Non-refundable')],
+    ['Area', (s) => s.area],
     ...Object.entries(AMENITIES).map(([k, v]) => [v, (s) => (s.amenities.includes(k) ? '✓' : '–')]),
-    ['Pets', (s) => (s.pets ? '✓' : '–')],
-    ['Kids', (s) => (s.kids ? '✓' : '–')],
-    ['Watch out', (s) => s.watchOuts[0] || '–'],
+    ['Pet-friendly', (s) => (s.pets ? '✓' : '–')],
+    ['Family-friendly', (s) => (s.kids ? '✓' : '–')],
   ];
   return (
     <Modal title="Compare stays" close={close} wide>
