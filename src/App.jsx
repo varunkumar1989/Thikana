@@ -97,17 +97,24 @@ function Home({ text, setText, go, pick }) {
   const [listening, setListening] = useState(false);
   const recRef = useRef(null);
   const Speech = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const [micError, setMicError] = useState('');
   const speak = () => {
     if (!Speech) return;
     if (listening) { recRef.current?.stop(); return; }
-    const rec = new Speech();
-    rec.lang = 'en-IN';
-    rec.interimResults = true;
-    rec.onresult = (e) => setText([...e.results].map((r) => r[0].transcript).join(' '));
-    rec.onend = () => setListening(false);
-    recRef.current = rec;
-    rec.start();
-    setListening(true);
+    try {
+      const rec = new Speech();
+      rec.lang = 'en-IN';
+      rec.interimResults = true;
+      rec.onresult = (e) => setText([...e.results].map((r) => r[0].transcript).join(' '));
+      rec.onerror = () => { setMicError('Voice isn’t available here. Please type your trip instead.'); setListening(false); };
+      rec.onend = () => setListening(false);
+      recRef.current = rec;
+      rec.start();
+      setListening(true);
+      setMicError('');
+    } catch {
+      setMicError('Voice isn’t available here. Please type your trip instead.');
+    }
   };
   return (
     <main className="home">
@@ -125,6 +132,7 @@ function Home({ text, setText, go, pick }) {
             ) : <span className="hint">Voice works in Chrome and Edge. Typing works everywhere.</span>}
             <button className="primary" disabled={!text.trim()}>Find my stay →</button>
           </div>
+          {micError && <p className="hint" role="status">{micError}</p>}
         </form>
         <div className="examples">
           <span>Try:</span>
@@ -348,9 +356,9 @@ function Results({ f, setF, saved, toggleSave, compare, toggleCompare, open, edi
     const url = window.location.href;
     const top = list.slice(0, 3).map((r, i) => `${i + 1}. ${r.stay.name}, ${inr(r.stay.price)}/night`).join('\n');
     const msg = `My ${cityName(f.destination)} stay shortlist on Thikana:\n${top}\n${url}`;
-    if (navigator.share) { try { await navigator.share({ title: 'Thikana shortlist', text: msg }); return; } catch { /* closed */ } }
-    await navigator.clipboard?.writeText(msg);
-    setCopied(true); setTimeout(() => setCopied(false), 2000);
+    if (navigator.share) { try { await navigator.share({ title: 'Thikana shortlist', text: msg }); return; } catch { /* closed or blocked */ } }
+    try { await navigator.clipboard.writeText(msg); setCopied(true); } catch { setCopied(false); }
+    setTimeout(() => setCopied(false), 2000);
   };
   const guests = guestsOf(f);
   const nightly = perNightBudget(f);
