@@ -1,16 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { inr } from '../lib/rank.js';
 
-// A 40-second animated replay of one real run of the engine, with optional spoken narration
-// (the browser's own text-to-speech, free, no audio files).
+// A 40-second animated replay of one real run of the engine, with spoken narration.
+// Narration: a recorded voice file per scene if present (public/audio/scene-N.mp3), otherwise the
+// clearest natural voice the browser offers (Edge and Chrome have good Indian English voices).
 const SCENES = [
-  { t: 'Say the trip', say: 'Say your trip once, in English or Hinglish. Two of us and a kid, Goa, tenth to thirteenth January, fifteen thousand in total, near the beach.', d: 8 },
-  { t: 'Thikana reads it', say: 'Thikana turns your words into filters you can check: three guests, three nights, and five thousand rupees a night.', d: 7 },
-  { t: 'Rules narrow it down', say: 'Rules do the narrowing. Twelve stays, eight in Goa, seven that sleep three, two that fit every must-have.', d: 7 },
-  { t: 'See why each fits', say: 'Every stay shows its score, the whole trip cost, and what to watch out for.', d: 7 },
-  { t: 'Close calls, not dead ends', say: 'Stays that miss one rule show the exact gap, and one tap relaxes it.', d: 6 },
-  { t: 'Save, compare, share', say: 'Save your favourites, compare three side by side, and share the shortlist with your trip group.', d: 5 },
+  { t: 'Say the trip', say: 'Planning a trip? Just say it, the way you would tell a friend.', d: 8 },
+  { t: 'ThikanawithAI reads it', say: 'ThikanawithAI reads it back for you to check. Three guests. Three nights. Five thousand a night.', d: 7 },
+  { t: 'Rules narrow it down', say: 'Then clear rules do the sorting. Twelve stays. Eight in Goa. Two that tick every box.', d: 7 },
+  { t: 'See why each fits', say: 'Each one shows a score, the full trip cost, and exactly why it fits.', d: 7 },
+  { t: 'Close calls, not dead ends', say: 'Missed by one rule? You see the gap, and one tap brings it back.', d: 6 },
+  { t: 'Save, compare, share', say: 'Save, compare, and share with your group. Bas trip batao.', d: 5 },
 ];
+// Natural-sounding voices first; robotic system voices last.
+const VOICE_PREFS = [/Neerja.*Natural/i, /Prabhat.*Natural/i, /Natural/i, /Google.*(India|IN)/i, /Google UK English Female/i, /Google US English/i, /Samantha|Veena|Rishi|Karen|Moira/i];
+function bestVoice() {
+  const all = window.speechSynthesis.getVoices().filter((v) => v.lang?.startsWith('en'));
+  for (const re of VOICE_PREFS) { const v = all.find((x) => re.test(x.name)); if (v) return v; }
+  return all.find((v) => v.lang === 'en-IN') || all.find((v) => v.lang === 'en-GB') || all[0] || null;
+}
 const TOTAL = SCENES.reduce((a, s) => a + s.d, 0);
 const SENTENCE = 'Hum 2 log aur ek bacha, Goa 10 Jan se 13 Jan, total budget 15k, beach ke paas';
 
@@ -39,19 +47,31 @@ export default function Walkthrough({ demoRows = [] }) {
     return () => cancelAnimationFrame(raf);
   }, [playing, speed]);
 
-  useEffect(() => {
+  const audio = useRef(null);
+  const stopAll = () => { try { audio.current?.pause(); } catch { /* none */ } if (canSpeak) window.speechSynthesis.cancel(); };
+  const speak = (i) => {
     if (!canSpeak) return;
-    if (!playing || !sound) { window.speechSynthesis.cancel(); spoken.current = -1; return; }
-    if (spoken.current === scene) return;
-    spoken.current = scene;
     try {
       window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(SCENES[scene].say);
-      u.lang = 'en-IN'; u.rate = Math.min(1.6, 0.95 * speed);
+      const u = new SpeechSynthesisUtterance(SCENES[i].say);
+      const v = bestVoice();
+      if (v) { u.voice = v; u.lang = v.lang; } else u.lang = 'en-IN';
+      u.rate = Math.min(1.5, 0.98 * speed); u.pitch = 1.02;
       window.speechSynthesis.speak(u);
     } catch { /* speech blocked: captions still show */ }
-  }, [scene, playing, sound, speed, canSpeak]);
-  useEffect(() => () => { if (canSpeak) window.speechSynthesis.cancel(); }, [canSpeak]);
+  };
+  useEffect(() => {
+    if (!playing || !sound) { stopAll(); spoken.current = -1; return; }
+    if (spoken.current === scene) return;
+    spoken.current = scene;
+    stopAll();
+    const a = new Audio(`${import.meta.env.BASE_URL}audio/scene-${scene + 1}.mp3`);
+    a.playbackRate = speed;
+    audio.current = a;
+    a.play().catch(() => speak(scene)); // no recorded file: use the browser voice
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scene, playing, sound, speed]);
+  useEffect(() => () => stopAll(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const jump = (i) => { setT(startOf(i)); spoken.current = -1; };
   const typed = SENTENCE.slice(0, Math.floor((Math.min(local, 5) / 5) * SENTENCE.length));
@@ -59,7 +79,7 @@ export default function Walkthrough({ demoRows = [] }) {
 
   return (
     <div className="walk">
-      <div className="walkhead"><span className="dot r" /><span className="dot y" /><span className="dot g" /><span>thikana · replay of a real run</span><span className="len">▶ {TOTAL} sec</span></div>
+      <div className="walkhead"><span className="dot r" /><span className="dot y" /><span className="dot g" /><span>thikanawithai · replay of a real run</span><span className="len">▶ {TOTAL} sec</span></div>
       <div className="walkstage">
         {!playing && t < 0.1 && (
           <button className="bigplay" onClick={() => setPlaying(true)}><span>▶</span> Play with sound</button>

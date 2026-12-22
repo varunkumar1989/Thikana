@@ -1,4 +1,4 @@
-# Thikana PRD (v1)
+# ThikanawithAI PRD (v1)
 
 **Problem.** Hotel search makes Indian travellers translate a simple sentence ("2 of us and a kid, Goa, 10 to 13 Jan, 15k total") into a dozen filters, hides why a stay ranks first, and shows prices per night when people budget per trip.
 
@@ -7,7 +7,7 @@
 **Job to be done.** "When I plan a short trip, I want to say it once and get 3 to 5 stays I trust, with the total cost, so I can decide in minutes."
 
 **What v1 fixes compared with a typical AI stay finder**
-| Gap seen | Thikana v1 |
+| Gap seen | ThikanawithAI v1 |
 |---|---|
 | Hinglish people count ("2 log aur ek bacha") left blank | Reads adults and kids separately; kids make "family friendly" a rule |
 | Date range ("10 Jan se 13 Jan") ignored | Reads dates and nights; "3 days" becomes 2 nights with a visible note |

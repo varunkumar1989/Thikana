@@ -1,10 +1,10 @@
-# Thikana
+# ThikanawithAI
 
 **Bas trip batao. Sahi thikana hum dhoondhenge.**
 Describe a trip in one sentence, in English or Hinglish, and get a short, honest list of stays with the full trip cost.
 
 Example: *"Hum 2 log aur ek bacha, Goa jaana hai 10 Jan se 13 Jan, total budget 15k, beach ke paas, breakfast chahiye"*
-Thikana reads: Goa, 2 adults + 1 child, 10 to 13 Jan (3 nights), ₹15,000 for the whole trip (₹5,000 a night), beach and breakfast as must-haves.
+ThikanawithAI reads: Goa, 2 adults + 1 child, 10 to 13 Jan (3 nights), ₹15,000 for the whole trip (₹5,000 a night), beach and breakfast as must-haves.
 
 ## What it does
 1. **Tell:** type or speak the trip (voice in Chrome and Edge).
