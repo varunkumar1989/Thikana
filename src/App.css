@@ -188,6 +188,8 @@ h3 small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 
 .reslayout.list .resmap { display: block; }
 .refine { position: sticky; top: 84px; background: #fff; border: 1px solid var(--line); border-radius: var(--r); padding: 18px; display: flex; flex-direction: column; gap: 8px; max-height: calc(100vh - 100px); overflow: auto; }
 .refine h3 { margin: 0 0 4px; font-size: 18px; }
+.refbody { display: flex; flex-direction: column; gap: 8px; }
+.reftoggle { display: none; }
 .refine input[type=range] { accent-color: var(--brand); width: 100%; }
 .pv { margin: 0 0 6px; font-weight: 700; font-size: 14px; }
 .resmap { position: sticky; top: 84px; height: calc(100vh - 110px); }
@@ -312,7 +314,11 @@ h3 small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 
   .vsrow span:nth-child(2)::before { content: 'Typical: '; font-weight: 600; }
   .page { padding: 18px 14px 120px; }
   .reslayout { grid-template-columns: minmax(0, 1fr); }
-  .refine { position: static; max-height: none; }
+  .refine { position: static; max-height: none; padding: 0; }
+  .refine h3 { display: none; }
+  .reftoggle { display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 14px 16px; background: none; border: 0; font: inherit; font-weight: 700; font-size: 16px; color: var(--ink); cursor: pointer; }
+  .refine .refbody { display: none; padding: 0 16px 16px; }
+  .refine.open .refbody { display: flex; }
   .resctl { width: 100%; } .resctl > * { flex: 1; }
   .dgrid { grid-template-columns: minmax(0, 1fr); }
   .walkstage { height: 400px; } .btns { margin-left: 0; }

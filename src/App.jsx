@@ -440,10 +440,16 @@ function OriginPicker({ origin, setOrigin }) {
 
 function Refine({ f, setF, maxPrice }) {
   const nightly = perNightBudget(f) || maxPrice;
+  const [openR, setOpenR] = useState(false);
+  const active = f.types.length + f.must.length + (f.pets ? 1 : 0) + (f.kids ? 1 : 0) + (perNightBudget(f) ? 1 : 0);
   const toggleIn = (k, v) => setF((x) => ({ ...x, [k]: x[k].includes(v) ? x[k].filter((y) => y !== v) : [...x[k], v] }));
   return (
-    <aside className="refine" aria-label="Refine results">
+    <aside className={`refine ${openR ? 'open' : ''}`} aria-label="Refine results">
       <h3>Refine</h3>
+      <button className="reftoggle" aria-expanded={openR} onClick={() => setOpenR((o) => !o)}>
+        <span>⚙ Refine{active ? ` · ${active} on` : ''}</span><span>{openR ? '▴' : '▾'}</span>
+      </button>
+      <div className="refbody">
       <label className="flabel" htmlFor="price">Max price per night</label>
       <input id="price" type="range" min="1500" max={maxPrice} step="100" value={Math.min(nightly, maxPrice)}
         onChange={(e) => setF((x) => ({ ...x, budget: +e.target.value === maxPrice ? 0 : +e.target.value, budgetMode: 'night' }))} />
@@ -458,6 +464,7 @@ function Refine({ f, setF, maxPrice }) {
       <span className="flabel">Must have</span>
       <div className="chips sm">{Object.entries(AMENITIES).map(([k, v]) => <button key={k} className={`chip ${f.must.includes(k) ? 'must' : ''}`} onClick={() => setF((x) => ({ ...x, must: x.must.includes(k) ? x.must.filter((m) => m !== k) : [...x.must, k], nice: x.nice.filter((m) => m !== k) }))}>{v}</button>)}</div>
       <button className="ghost small" onClick={() => setF((x) => ({ ...x, types: [], pets: false, must: [], budget: 0 }))}>↺ Reset filters</button>
+      </div>
     </aside>
   );
 }
