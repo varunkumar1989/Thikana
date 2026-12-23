@@ -194,7 +194,7 @@ h3 small { font-weight: 400; color: var(--muted); font-size: 13px; margin-left: 
 .refine input[type=range] { accent-color: var(--brand); width: 100%; }
 .pv { margin: 0 0 6px; font-weight: 700; font-size: 14px; }
 .resmap { position: sticky; top: 84px; height: calc(100vh - 110px); }
-.mapbox { border-radius: var(--r); overflow: hidden; border: 1px solid var(--line); background: #e8eef0; height: 100%; }
+.mapbox { isolation: isolate; position: relative; z-index: 0; border-radius: var(--r); overflow: hidden; border: 1px solid var(--line); background: #e8eef0; height: 100%; }
 .mapnote { font-size: 11px; color: var(--muted); margin: 6px 4px 0; }
 .pin { background: #fff; color: var(--ink); font-weight: 800; font-size: 12px; padding: 5px 9px; border-radius: 999px; box-shadow: 0 4px 12px rgba(0,0,0,.25); white-space: nowrap; transform: translate(-50%, -50%); border: 2px solid #fff; cursor: pointer; }
 .pin.near { background: var(--gold); }
@@ -418,3 +418,6 @@ div.photo .postcard { height: 100% !important; }
 .wsvideo.show { opacity: .55; }
 .wsshade { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(15,23,42,.55), rgba(15,23,42,.35) 40%, rgba(15,23,42,.8)); pointer-events: none; }
 .walkstage > .ws, .walkstage > .caption, .walkstage > .wsbar, .walkstage > .wstag, .walkstage > .bigplay { z-index: 2; }
+
+.foot a.lnk { color: #0a66c2; font-weight: 700; }
+.leaflet-container { isolation: isolate; }

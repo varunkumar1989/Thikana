@@ -164,7 +164,7 @@ export default function App() {
           <div><b className="brand small"><span className="logo" aria-hidden>ठि</span><span>Thikana<em>withAI</em></span></b><p>Tell your trip once. Rules rank, you decide.</p></div>
           <div><p>Data: {DATASET.name} v{DATASET.version}, {STAYS.length} fictional stays, prices {DATASET.priceUnit}.</p>
             <p>Photos are representative, from Unsplash, by {PHOTO_CREDITS.join(', ')}. Map © OpenStreetMap contributors.</p>
-            <p>A portfolio project by Varun Kumar · <a href="./PRD.md" target="_blank" rel="noreferrer">Read the PRD</a></p></div>
+            <p>A portfolio project by Varun Kumar · <a href="./PRD.md" target="_blank" rel="noreferrer">Read the PRD</a> · <a className="lnk" href="https://www.linkedin.com/in/varun-pm01" target="_blank" rel="noreferrer">Connect on LinkedIn</a></p></div>
         </div>
       </footer>
     </div>
@@ -263,7 +263,7 @@ function Home({ text, setText, go, pick, browse, tileProps }) {
         <div className="how">
           <div className="howc"><span className="n">1</span><div className="mock"><span className="bubble">🎙 Hum 2 log aur ek bacha, Goa, 15k total</span></div><h3>Tell</h3><p>Speak or type the whole trip: who, where, dates, budget, must-haves.</p></div>
           <div className="howc"><span className="n">2</span><div className="mock chipsm"><span>📍 Goa</span><span>2 adults + 1 child</span><span>3 nights</span><span>₹5,000/night</span></div><h3>Check</h3><p>See every filter and assumption. Fix anything in one tap.</p></div>
-          <div className="howc"><span className="n">3</span><div className="mock scorem"><span><b>100</b> Beachside Bungalow</span><span><b>89</b> Sea Breeze Villa</span></div><h3>Choose</h3><p>Ranked stays with reasons, trip totals, a map and travel times.</p></div>
+          <div className="howc"><span className="n">3</span><div className="mock scorem"><span><b>100</b> Beachside Bungalow</span><span><b>87</b> Sea Breeze Villa</span></div><h3>Choose</h3><p>Ranked stays with reasons, trip totals, a map and travel times.</p></div>
         </div>
       </section>
 
@@ -384,7 +384,7 @@ function Explore({ ex, setEx, tileProps, plan }) {
       <div className="exhead">
         <div>
           <p className="eyebrow">Explore stays</p>
-          <h1>{list.length} {list.length === 1 ? 'stay' : 'stays'}{city ? ` in ${city.name}` : ' across Goa, Bangalore and Coorg'}</h1>
+          <h1>{list.length} {list.length === 1 ? 'stay' : 'stays'}{city ? ` in ${city.name}` : placesLine(list)}</h1>
           <p className="muted">{city ? city.blurb + '.' : 'Every stay in the class dataset.'} Prices per night. Photos are representative.</p>
         </div>
         <div className="resctl">
@@ -724,6 +724,13 @@ function Results({ f, setF, saved, toggleSave, compare, toggleCompare, open, edi
 }
 
 /* ---------- Stay page, Saved, Compare ---------- */
+function placesLine(list) {
+  const names = [...new Set(list.map((s) => cityName(s.city)))];
+  if (!names.length) return '';
+  if (names.length === 1) return ` in ${names[0]}`;
+  return ` across ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
 function Modal({ title, close, children, wide }) {
   useEffect(() => {
     const k = (e) => e.key === 'Escape' && close();
