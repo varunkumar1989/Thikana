@@ -17,12 +17,14 @@
 | Generic AI text ("confirm fees with the host") | Reasons and trade-offs written only from data and your filters |
 | Flat match % (71 to 73% for everything) | Score out of 100 with a visible breakdown |
 | Per-night price only | Whole-trip total and cost per adult on every card |
-| Stock photos that do not match the place | Original illustrations, labelled as such |
+| Stock photos shown as if real | Free Unsplash photos, labelled "representative", with photographer credits |
 
 **Data.** Shared classroom dataset v1.0: 12 fictional stays (Goa 8, Bangalore 2, Coorg 2) with price, type, capacity, amenities, pet and family flags.
 
 **MVP scope.** Tell, Check, Choose; close calls with one-tap relax; compare 3; saved list; share link.
-**Out of scope.** Live prices and availability, booking, maps, log-in.
+**Also in v1.** Map with price pins by area, flight/car/bike time estimates, a 30-second narrated replay.
+
+**Out of scope.** Live prices and availability, booking, exact addresses, log-in.
 
 **Success metrics.** North Star: shortlist-to-save rate (searches where the user saves or shares at least one stay). Supporting: confirm-screen edit rate (lower = better reading), zero-result rate, time from first word to first save.
 **Guardrails.** Ranking is deterministic; any AI added later may only write explanations, checked against the data.

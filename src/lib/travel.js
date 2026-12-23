@@ -40,6 +40,7 @@ export function travel(from, stay) {
 export function fmtHours(h) {
   const m = Math.round(h * 60);
   if (m < 60) return `${m} min`;
-  const hh = Math.floor(m / 60); const mm = Math.round((m % 60) / 15) * 15;
-  return mm ? `${hh} h ${mm === 60 ? 0 : mm} min` : `${hh} h`;
+  const q = Math.round(m / 15) * 15;
+  const hh = Math.floor(q / 60); const mm = q % 60;
+  return mm ? `${hh} h ${mm} min` : `${hh} h`;
 }
