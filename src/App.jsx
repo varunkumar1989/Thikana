@@ -725,7 +725,7 @@ function Results({ f, setF, saved, toggleSave, compare, toggleCompare, open, edi
 
 /* ---------- Stay page, Saved, Compare ---------- */
 function placesLine(list) {
-  const names = [...new Set(list.map((s) => cityName(s.city)))];
+  const names = DESTINATIONS.filter((d) => list.some((s) => s.city === d.id)).map((d) => d.name);
   if (!names.length) return '';
   if (names.length === 1) return ` in ${names[0]}`;
   return ` across ${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
